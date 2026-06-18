@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { COLORS, MIX_RECIPES, LEVELS, TIERS, MODE, LAYOUT } from '../src/constants.js';
+import { COLORS, MIX_RECIPES, LEVELS, TIERS, MODE, LAYOUT, AIM } from '../src/constants.js';
 
 describe('COLORS', () => {
   it('has 19 colors total', () => {
@@ -140,5 +140,16 @@ describe('LAYOUT', () => {
     expect(LAYOUT).toHaveProperty('targetZ');
     expect(LAYOUT).toHaveProperty('mixBoxCenter');
     expect(LAYOUT.mixSlotPositions).toHaveLength(2);
+  });
+});
+
+describe('AIM constants', () => {
+  it('exposes drag-to-shoot tuning values', () => {
+    expect(AIM.minDragPx).toBeGreaterThan(0);
+    expect(AIM.pixelsForMaxPower).toBeGreaterThan(AIM.minDragPx);
+    expect(AIM.minPower).toBeLessThan(AIM.maxPower);
+    expect(AIM.maxDirDeg).toBeGreaterThan(0);
+    expect(AIM.launchAngleDeg).toBeGreaterThan(0);
+    expect(AIM.trajectoryPoints).toBeGreaterThanOrEqual(2);
   });
 });

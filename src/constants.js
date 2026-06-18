@@ -119,3 +119,14 @@ export const LAYOUT = {
   targetStackGap: 0.28,
   targetHitPadding: 0.14
 };
+
+export const AIM = {
+  minDragPx: 25,
+  pixelsForMaxPower: 240,
+  minPower: 7.2,
+  maxPower: 13.2,
+  maxDirDeg: 35,
+  launchAngleDeg: 7,
+  trajectoryPoints: 18,
+  trajectoryStep: 0.05
+};
