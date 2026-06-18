@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { LEVELS, LAYOUT } from './constants.js';
+import { LEVELS, LAYOUT, AIM } from './constants.js';
+import { computeAim, aimVelocity, predictParabola, powerColor } from './aimMath.js';
 
 export class InputManager {
   constructor(renderer, camera, game) {
@@ -11,6 +12,7 @@ export class InputManager {
     this.pointer = new THREE.Vector2();
     this.aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LAYOUT.floorY);
     this.controllers = [];
+    this.drag = null;
 
     this.orbit = new OrbitControls(camera, renderer.domElement);
     this.orbit.target.set(0, 0.45, -3.35);
@@ -22,50 +24,16 @@ export class InputManager {
 
     this.setupDesktopControls();
     this.setupControllers();
-    this.setupSliders();
   }
 
   setupDesktopControls() {
     this.renderer.domElement.addEventListener('pointerdown', (event) => this.onDesktopPointerDown(event));
+    this.renderer.domElement.addEventListener('pointermove', (event) => this.onDesktopPointerMove(event));
+    window.addEventListener('pointerup', () => this.onDesktopPointerUp());
     window.addEventListener('keydown', (event) => {
       if (event.key.toLowerCase() === 'f') this.focusDesktopView();
-      if (event.key === 'Escape') this.game.balls.setSelectedBall(null);
+      if (event.key === 'Escape') this.cancelDrag();
     });
-  }
-
-  setupSliders() {
-    const hud = this.game.hud;
-    const update = () => {
-      hud.ui.directionValue.textContent = `${hud.ui.directionInput.value}°`;
-      hud.ui.angleValue.textContent = `${hud.ui.angleInput.value}°`;
-      hud.ui.powerValue.textContent = parseFloat(hud.ui.powerInput.value).toFixed(1);
-    };
-
-    hud.ui.directionInput.addEventListener('input', update);
-    hud.ui.angleInput.addEventListener('input', update);
-    hud.ui.powerInput.addEventListener('input', update);
-
-    hud.ui.throwBtn.addEventListener('click', () => this.throwWithSliders());
-  }
-
-  throwWithSliders() {
-    const ball = this.game.balls.selectedBall;
-    if (!ball || !this.game.levelRunning) return;
-
-    const aim = this.game.hud.getAimValues();
-    const directionRad = (aim.directionDeg * Math.PI) / 180;
-    const angleRad = (aim.angleDeg * Math.PI) / 180;
-    const speed = aim.power;
-
-    const velocity = new THREE.Vector3(
-      Math.sin(directionRad) * speed,
-      Math.sin(angleRad) * speed * 0.3,
-      -Math.cos(directionRad) * speed
-    );
-
-    this.game.balls.launchBall(ball, LAYOUT.releasePoint.clone(), velocity);
-    this.game.balls.setSelectedBall(null);
-    this.game.hud.disableThrowBtn();
   }
 
   focusDesktopView() {
@@ -193,9 +161,12 @@ export class InputManager {
     if (ballHits.length > 0) {
       const hitBall = ballHits[0].object;
       this.game.balls.setSelectedBall(hitBall);
-      this.game.hud.enableThrowBtn();
       this.game.audio.pick();
-      this.game.hud.updateHud(`Đã chọn bóng ${hitBall.userData.label}. Chỉnh hướng/góc/lực rồi bấm Ném bóng.`,
+      this.drag = { ball: hitBall, startX: event.clientX, startY: event.clientY };
+      this._lastAim = null;
+      this.orbit.enabled = false;
+      this.game.aimLine.visible = true;
+      this.game.hud.updateHud(`Đã chọn bóng ${hitBall.userData.label}. Kéo ngược lại rồi thả để bắn.`,
         this.game.currentLevelIndex, this.game.mode, this.game.score.score,
         this.game.score.correctHits, this.game.remainingTime);
       return;
@@ -214,39 +185,56 @@ export class InputManager {
         return;
       }
       this.game.mix.placeBallInMixSlot(this.game.balls.selectedBall, slot);
+    }
+  }
+
+  onDesktopPointerMove(event) {
+    if (!this.drag) return;
+    const dx = this.drag.startX - event.clientX;
+    const dy = event.clientY - this.drag.startY;
+    const aim = computeAim(dx, dy);
+    this._lastAim = aim;
+    this.renderAimTrajectory(aim);
+  }
+
+  renderAimTrajectory(aim) {
+    const line = this.game.aimLine;
+    const pts = predictParabola(aim.directionRad, aim.power);
+    const arr = line.geometry.attributes.position.array;
+    for (let i = 0; i < pts.length; i += 1) {
+      arr[i * 3] = pts[i].x;
+      arr[i * 3 + 1] = pts[i].y;
+      arr[i * 3 + 2] = pts[i].z;
+    }
+    line.geometry.attributes.position.needsUpdate = true;
+    const ratio = (aim.power - AIM.minPower) / (AIM.maxPower - AIM.minPower);
+    line.material.color.setHex(powerColor(ratio));
+    line.material.opacity = aim.valid ? 0.9 : 0.35;
+  }
+
+  onDesktopPointerUp() {
+    if (!this.drag) return;
+    const drag = this.drag;
+    const aim = this._lastAim;
+    this.cancelDrag();
+
+    if (!aim || !aim.valid) {
+      this.game.hud.updateHud('Kéo xa hơn để bắn bóng.',
+        this.game.currentLevelIndex, this.game.mode, this.game.score.score,
+        this.game.score.correctHits, this.game.remainingTime);
       return;
     }
 
-    const targetHits = this.raycaster.intersectObjects(
-      this.game.targets.targets.filter((target) => target.visible), true
-    );
-    let aimPoint = null;
-    if (targetHits.length > 0) {
-      const target = this.game.targets.findTargetRoot(targetHits[0].object);
-      if (!target) return;
-      aimPoint = new THREE.Vector3();
-      target.getWorldPosition(aimPoint);
-    } else {
-      aimPoint = new THREE.Vector3();
-      if (!this.raycaster.ray.intersectPlane(this.aimPlane, aimPoint)) return;
-      aimPoint.x = THREE.MathUtils.clamp(aimPoint.x, -LAYOUT.laneWidth * 0.48, LAYOUT.laneWidth * 0.48);
-      aimPoint.z = THREE.MathUtils.clamp(aimPoint.z, LAYOUT.laneEndZ, LAYOUT.laneStartZ);
-      aimPoint.y = LAYOUT.ballRadius;
-    }
-
-    const start = LAYOUT.releasePoint.clone();
-    const toAim = aimPoint.clone().sub(start);
-    const flatDistance = Math.max(Math.hypot(toAim.x, toAim.z), 0.1);
-    const speed = THREE.MathUtils.clamp(flatDistance * 1.58, 7.2, 13.2);
-    const velocity = new THREE.Vector3(
-      (toAim.x / flatDistance) * speed,
-      THREE.MathUtils.clamp((aimPoint.y - start.y) * 1.2 + 0.06, 0.02, 1.7),
-      (toAim.z / flatDistance) * speed
-    );
-
-    this.game.balls.launchBall(this.game.balls.selectedBall, start, velocity);
+    const velocity = aimVelocity(aim.directionRad, aim.power);
+    this.game.balls.launchBall(drag.ball, LAYOUT.releasePoint.clone(), velocity);
     this.game.balls.setSelectedBall(null);
-    this.game.hud.disableThrowBtn();
+  }
+
+  cancelDrag() {
+    this.drag = null;
+    this._lastAim = null;
+    this.orbit.enabled = true;
+    if (this.game.aimLine) this.game.aimLine.visible = false;
   }
 
   pulseController(event, intensity, duration) {
