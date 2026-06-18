@@ -1,0 +1,378 @@
+import * as THREE from 'three';
+import { VRButton } from 'three/examples/jsm/webxr/VRButton.js';
+import { LEVELS, MODE, LAYOUT } from './constants.js';
+import { AudioEngine } from './AudioEngine.js';
+import { ParticlePool } from './ParticlePool.js';
+import { BallManager } from './BallManager.js';
+import { TargetManager } from './TargetManager.js';
+import { MixSystem } from './MixSystem.js';
+import { InputManager } from './InputManager.js';
+import { ScoreManager } from './ScoreManager.js';
+import { HUD } from './HUD.js';
+
+export class VRColorBowling {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x10121d);
+    this.scene.fog = new THREE.Fog(0x10121d, 8, 18);
+
+    this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 60);
+    this.camera.position.set(0, 1.65, 4.2);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.xr.enabled = true;
+    document.body.appendChild(this.renderer.domElement);
+    document.body.appendChild(VRButton.createButton(this.renderer));
+
+    this.clock = new THREE.Clock();
+
+    this.mode = MODE.EASY;
+    this.currentLevelIndex = 0;
+    this.unlockedLevel = 1;
+    this.remainingTime = Infinity;
+    this.levelRunning = false;
+    this.levelTransitionTimer = null;
+    this.obstacleObjects = [];
+
+    // Initialize subsystems
+    this.audio = new AudioEngine();
+    this.hud = new HUD();
+    this.score = new ScoreManager();
+    this.particles = new ParticlePool(this.scene);
+    this.balls = new BallManager(this.scene, this);
+    this.targets = new TargetManager(this.scene, this);
+    this.mix = new MixSystem(this.scene, this);
+    this.input = new InputManager(this.renderer, this.camera, this);
+
+    this.setupWorld();
+    this.bindUI();
+    this.startLevel(1);
+
+    window.addEventListener('resize', () => this.onResize());
+    this.renderer.setAnimationLoop(() => this.animate());
+  }
+
+  setupWorld() {
+    this.scene.add(new THREE.HemisphereLight(0x6fe7ff, 0x2b1f30, 1.05));
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    keyLight.position.set(2.5, 5, 2.5);
+    this.scene.add(keyLight);
+
+    const neonA = new THREE.PointLight(0xff2bd6, 1.7, 8);
+    neonA.position.set(-2.6, 2.2, -2.2);
+    this.scene.add(neonA);
+
+    const neonB = new THREE.PointLight(0x34d7ff, 1.5, 8);
+    neonB.position.set(2.7, 1.8, -5.5);
+    this.scene.add(neonB);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.5, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1f2232, roughness: 0.88, metalness: 0.05 })
+    );
+    floor.rotation.x = -Math.PI * 0.5;
+    floor.position.set(0, LAYOUT.floorY - 0.018, -3.4);
+    this.scene.add(floor);
+
+    const lane = new THREE.Mesh(
+      new THREE.BoxGeometry(LAYOUT.laneWidth, 0.08, LAYOUT.laneLength),
+      new THREE.MeshStandardMaterial({ color: 0xc58b4a, roughness: 0.42, metalness: 0.05 })
+    );
+    lane.position.set(0, LAYOUT.floorY - 0.04, (LAYOUT.laneStartZ + LAYOUT.laneEndZ) * 0.5);
+    this.scene.add(lane);
+
+    this.addLaneStripes();
+    this.addBallReturn();
+    this.mix.addMixBox();
+    this.addAimGuide();
+    this.addBackWall();
+  }
+
+  addLaneStripes() {
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.34 });
+    [-0.38, 0, 0.38].forEach((x) => {
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.035, 0.012, LAYOUT.laneLength - 0.5),
+        stripeMat
+      );
+      stripe.position.set(x, LAYOUT.floorY + 0.012, -3.35);
+      this.scene.add(stripe);
+    });
+
+    const foul = new THREE.Mesh(
+      new THREE.BoxGeometry(LAYOUT.laneWidth, 0.014, 0.045),
+      new THREE.MeshBasicMaterial({ color: 0xff4fd8 })
+    );
+    foul.position.set(0, LAYOUT.floorY + 0.018, 0.86);
+    this.scene.add(foul);
+  }
+
+  addBallReturn() {
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x20242d, roughness: 0.55, metalness: 0.38 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x39e4ff, transparent: true, opacity: 0.45 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 1.45), baseMat);
+    base.position.set(1.77, 0.12, 0.48);
+    this.scene.add(base);
+
+    const railGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.35, 16);
+    [-0.19, 0.19].forEach((x) => {
+      const rail = new THREE.Mesh(railGeo, baseMat);
+      rail.rotation.x = Math.PI * 0.5;
+      rail.position.set(1.77 + x, 0.28, 0.48);
+      this.scene.add(rail);
+    });
+
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.12), glowMat);
+    sign.position.set(1.77, 0.42, 1.12);
+    this.scene.add(sign);
+  }
+
+  addAimGuide() {
+    const pointCount = 18;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
+    const material = new THREE.LineBasicMaterial({
+      color: 0x39e4ff,
+      transparent: true,
+      opacity: 0.9
+    });
+
+    this.aimLine = new THREE.Line(geometry, material);
+    this.aimLine.visible = false;
+    this.aimLine.userData.pointCount = pointCount;
+    this.scene.add(this.aimLine);
+  }
+
+  addBackWall() {
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(3.5, 1.6, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x171923, roughness: 0.7, metalness: 0.12 })
+    );
+    wall.position.set(0, 0.75, -7.75);
+    this.scene.add(wall);
+
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(3.15, 0.035, 0.035),
+      new THREE.MeshBasicMaterial({ color: 0xff2bd6 })
+    );
+    glow.position.set(0, 1.5, -7.66);
+    this.scene.add(glow);
+  }
+
+  buildBumpers(cfg) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x31394a,
+      roughness: 0.5,
+      metalness: 0.35,
+      emissive: 0x101626
+    });
+
+    [-1, 1].forEach((side) => {
+      const bumper = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, cfg.bumperHeight, LAYOUT.laneLength),
+        mat.clone()
+      );
+      bumper.position.set(
+        side * (LAYOUT.laneWidth * 0.5 + 0.08),
+        LAYOUT.floorY + cfg.bumperHeight * 0.5,
+        (LAYOUT.laneStartZ + LAYOUT.laneEndZ) * 0.5
+      );
+      bumper.userData.side = side;
+      group.add(bumper);
+    });
+
+    this.scene.add(group);
+    this.bumperGroup = group;
+  }
+
+  buildObstacles(cfg) {
+    cfg.obstacles.forEach((item) => {
+      const obstacle = new THREE.Mesh(
+        new THREE.CylinderGeometry(item.radius, item.radius, 0.68, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0x232936,
+          roughness: 0.45,
+          metalness: 0.35,
+          emissive: 0x25104a
+        })
+      );
+      obstacle.position.set(item.x, LAYOUT.floorY + 0.34, item.z);
+      obstacle.userData.radius = item.radius;
+      this.scene.add(obstacle);
+      this.obstacleObjects.push(obstacle);
+    });
+  }
+
+  bindUI() {
+    this.hud.ui.easyBtn.addEventListener('click', () => {
+      this.mode = MODE.EASY;
+      this.hud.hideVictoryOverlay();
+      this.startLevel(1);
+    });
+
+    this.hud.ui.hardBtn.addEventListener('click', () => {
+      this.mode = MODE.HARD;
+      this.hud.hideVictoryOverlay();
+      this.startLevel(1);
+    });
+
+    this.hud.ui.nextBtn.addEventListener('click', () => {
+      const next = Math.min(this.currentLevelIndex + 2, 3);
+      this.hud.hideVictoryOverlay();
+      this.startLevel(next);
+    });
+
+    this.hud.ui.resetBtn.addEventListener('click', () => {
+      this.unlockedLevel = 1;
+      this.hud.hideVictoryOverlay();
+      this.startLevel(1);
+      this.hud.updateHud('Đã reset về Level 1.', this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    });
+
+    this.hud.ui.playAgainBtn.addEventListener('click', () => {
+      this.unlockedLevel = 1;
+      this.hud.hideVictoryOverlay();
+      this.startLevel(1);
+    });
+
+    const unlockAudio = () => {
+      this.audio.startBgm();
+      window.removeEventListener('pointerdown', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio);
+  }
+
+  startLevel(levelId) {
+    this.cancelLevelTransition();
+
+    if (levelId > this.unlockedLevel) {
+      this.hud.updateHud('Level chưa mở khóa.', this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+      return;
+    }
+
+    const cfg = LEVELS[levelId - 1];
+    this.currentLevelIndex = levelId - 1;
+    this.levelRunning = true;
+    this.score.reset();
+    this.remainingTime = this.mode === MODE.HARD ? cfg.hardTime : Infinity;
+
+    this.balls.setSelectedBall(null);
+    this.mix.clearMixSlots();
+    this.hud.hideVictoryOverlay();
+    this.clearLevelObjects();
+    this.buildBumpers(cfg);
+    this.buildObstacles(cfg);
+    this.targets.buildTargets(cfg);
+    this.balls.spawnReturnBalls(cfg);
+    this.input.focusDesktopView();
+    this.hud.disableThrowBtn();
+    this.hud.resetAimSliders();
+
+    if (cfg.mixing) {
+      this.hud.updateHud(`${cfg.label}: đặt 2 bóng vào hộp mix để tạo màu mới, rồi ném bóng đúng màu vào target.`,
+        this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    } else {
+      this.hud.updateHud(`${cfg.label}: ném bóng đúng màu vào bia cố định.`,
+        this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    }
+  }
+
+  clearLevelObjects() {
+    this.balls.clear();
+    this.targets.clear();
+    this.particles.clear();
+
+    this.obstacleObjects.forEach((obj) => {
+      this.scene.remove(obj);
+      obj.geometry.dispose();
+      obj.material.dispose();
+    });
+    this.obstacleObjects = [];
+
+    if (this.bumperGroup) {
+      this.scene.remove(this.bumperGroup);
+      this.bumperGroup.traverse((child) => {
+        if (child.isMesh) {
+          child.geometry.dispose();
+          child.material.dispose();
+        }
+      });
+      this.bumperGroup = null;
+    }
+
+    this.audio.stopRolling();
+  }
+
+  onLevelCompleted() {
+    this.levelRunning = false;
+    this.audio.stopRolling();
+    const levelNum = this.currentLevelIndex + 1;
+
+    this.score.saveScore(levelNum, this.mode, this.score.score);
+
+    if (levelNum >= LEVELS.length) {
+      this.audio.win();
+      this.hud.updateHud(`Chiến thắng! Tổng điểm Level 3: ${this.score.score}.`,
+        this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+      this.hud.showVictoryOverlay();
+      return;
+    }
+
+    this.unlockedLevel = Math.max(this.unlockedLevel, levelNum + 1);
+    this.audio.win();
+    this.hud.updateHud(`Qua màn! Tự động chuyển sang Level ${this.unlockedLevel}...`,
+      this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+
+    this.levelTransitionTimer = window.setTimeout(() => {
+      this.hud.hideVictoryOverlay();
+      this.startLevel(this.unlockedLevel);
+    }, 1500);
+  }
+
+  onTimeUp() {
+    if (!this.levelRunning) return;
+    this.levelRunning = false;
+    this.audio.stopRolling();
+    this.audio.lose();
+    this.hud.updateHud('Hết giờ! Chơi lại level này để phục thù.',
+      this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+  }
+
+  cancelLevelTransition() {
+    if (!this.levelTransitionTimer) return;
+    window.clearTimeout(this.levelTransitionTimer);
+    this.levelTransitionTimer = null;
+  }
+
+  animate() {
+    const dt = Math.min(this.clock.getDelta(), 0.033);
+
+    this.input.update();
+    this.targets.animateTargets(dt);
+    this.balls.balls.forEach((ball) => this.balls.updateBallPhysics(ball, dt));
+    this.particles.update(dt);
+    this.balls.stopRollingIfIdle();
+
+    if (this.levelRunning && this.mode === MODE.HARD) {
+      this.remainingTime -= dt;
+      if (this.remainingTime <= 0) {
+        this.remainingTime = 0;
+        this.onTimeUp();
+      }
+      this.hud.renderLabels(this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  onResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+}

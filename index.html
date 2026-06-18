@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VR Color Circle Bowling - WebXR</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -20,10 +21,29 @@
           <button id="nextBtn">Next Level</button>
           <button id="resetBtn">Reset</button>
         </div>
+        <div id="aimPanel" class="aim-panel" aria-label="Aiming controls">
+          <div class="aim-row">
+            <label for="directionInput">Hướng</label>
+            <input id="directionInput" type="range" min="-35" max="35" step="1" value="0" />
+            <span id="directionValue">0°</span>
+          </div>
+          <div class="aim-row">
+            <label for="angleInput">Góc</label>
+            <input id="angleInput" type="range" min="0" max="28" step="1" value="7" />
+            <span id="angleValue">7°</span>
+          </div>
+          <div class="aim-row">
+            <label for="powerInput">Lực</label>
+            <input id="powerInput" type="range" min="6" max="15" step="0.2" value="10" />
+            <span id="powerValue">10.0</span>
+          </div>
+          <button id="throwBtn" disabled>Ném bóng</button>
+        </div>
         <ol>
-          <li>Desktop: Click bóng ở máng trả bóng, rồi click lane hoặc bia để ném.</li>
-          <li>Level 2: Ném bóng Primary vào ô Primary khác màu để tạo bóng Secondary.</li>
-          <li>Level 3: Ném bóng Primary vào ô Secondary để tạo bóng Tertiary.</li>
+          <li>Desktop: Click bóng, chỉnh hướng/góc/lực, click lane/bia để căn tia, rồi bấm Ném bóng.</li>
+          <li>Level 2: Đặt 2 bóng Primary vào hộp mix để tạo bóng Secondary.</li>
+          <li>Level 3: Dùng White để tạo Tint; dùng Secondary + Primary để tạo Tertiary.</li>
+          <li>Bắn trúng bia ở hàng dưới để kéo bia phía trên cùng cột rơi xuống.</li>
           <li>VR: Dùng controller nhặt bóng, vung tay và thả để ném xuống lane.</li>
           <li>Nhấn F để đưa camera về vùng gameplay nếu lạc góc nhìn.</li>
         </ol>
