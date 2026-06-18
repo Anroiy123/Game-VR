@@ -11,13 +11,6 @@ export class HUD {
       hardBtn: document.getElementById('hardBtn'),
       nextBtn: document.getElementById('nextBtn'),
       resetBtn: document.getElementById('resetBtn'),
-      directionInput: document.getElementById('directionInput'),
-      directionValue: document.getElementById('directionValue'),
-      angleInput: document.getElementById('angleInput'),
-      angleValue: document.getElementById('angleValue'),
-      powerInput: document.getElementById('powerInput'),
-      powerValue: document.getElementById('powerValue'),
-      throwBtn: document.getElementById('throwBtn'),
       victoryOverlay: document.getElementById('victoryOverlay'),
       playAgainBtn: document.getElementById('playAgainBtn')
     };
@@ -60,28 +53,4 @@ export class HUD {
     this.ui.victoryOverlay.setAttribute('aria-hidden', 'true');
   }
 
-  enableThrowBtn() {
-    this.ui.throwBtn.disabled = false;
-  }
-
-  disableThrowBtn() {
-    this.ui.throwBtn.disabled = true;
-  }
-
-  getAimValues() {
-    return {
-      directionDeg: parseFloat(this.ui.directionInput.value) || 0,
-      angleDeg: parseFloat(this.ui.angleInput.value) || 7,
-      power: parseFloat(this.ui.powerInput.value) || 10
-    };
-  }
-
-  resetAimSliders() {
-    this.ui.directionInput.value = 0;
-    this.ui.directionValue.textContent = '0°';
-    this.ui.angleInput.value = 7;
-    this.ui.angleValue.textContent = '7°';
-    this.ui.powerInput.value = 10;
-    this.ui.powerValue.textContent = '10.0';
-  }
 }
