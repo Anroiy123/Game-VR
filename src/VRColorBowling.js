@@ -270,8 +270,6 @@ export class VRColorBowling {
     this.targets.buildTargets(cfg);
     this.balls.spawnReturnBalls(cfg);
     this.input.focusDesktopView();
-    this.hud.disableThrowBtn();
-    this.hud.resetAimSliders();
 
     if (cfg.mixing) {
       this.hud.updateHud(`${cfg.label}: đặt 2 bóng vào hộp mix để tạo màu mới, rồi ném bóng đúng màu vào target.`,
