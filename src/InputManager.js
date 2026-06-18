@@ -10,7 +10,6 @@ export class InputManager {
     this.game = game;
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
-    this.aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LAYOUT.floorY);
     this.controllers = [];
     this.drag = null;
 

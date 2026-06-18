@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/examples/jsm/webxr/VRButton.js';
-import { LEVELS, MODE, LAYOUT } from './constants.js';
+import { LEVELS, MODE, LAYOUT, AIM } from './constants.js';
 import { AudioEngine } from './AudioEngine.js';
 import { ParticlePool } from './ParticlePool.js';
 import { BallManager } from './BallManager.js';
@@ -132,7 +132,7 @@ export class VRColorBowling {
   }
 
   addAimGuide() {
-    const pointCount = 18;
+    const pointCount = AIM.trajectoryPoints;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
     const material = new THREE.LineBasicMaterial({
