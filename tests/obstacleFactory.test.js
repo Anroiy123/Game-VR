@@ -12,7 +12,7 @@ describe('createObstacleMesh', () => {
     expect(mesh).toBeInstanceOf(THREE.Mesh);
     expect(mesh.position.x).toBeCloseTo(item.x, 5);
     expect(mesh.position.z).toBeCloseTo(item.z, 5);
-    expect(mesh.position.y).toBeGreaterThan(LAYOUT.floorY);
+    expect(mesh.position.y).toBeCloseTo(LAYOUT.floorY + 0.25, 5);
     expect(mesh.userData).toEqual({
       obstacleType: 'peg',
       radius: 0.12,
