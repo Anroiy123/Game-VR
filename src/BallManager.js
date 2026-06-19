@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { COLORS, LEVELS, LAYOUT } from './constants.js';
 
 export class BallManager {
+  static computeRackRestX(slotIndex, readyCount) {
+    return (slotIndex - (readyCount - 1) * 0.5) * LAYOUT.returnSlotSpacingX;
+  }
+
   constructor(scene, game) {
     this.scene = scene;
     this.game = game;

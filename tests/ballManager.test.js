@@ -119,3 +119,28 @@ describe('BallManager visuals', () => {
     manager.dispose();
   });
 });
+
+describe('computeRackRestX', () => {
+  const spacing = LAYOUT.returnSlotSpacingX;
+
+  it('centers a single ball at offset 0', () => {
+    expect(BallManager.computeRackRestX(0, 1)).toBeCloseTo(0, 5);
+  });
+
+  it('lays three balls symmetric around center', () => {
+    expect(BallManager.computeRackRestX(0, 3)).toBeCloseTo(-spacing, 5);
+    expect(BallManager.computeRackRestX(1, 3)).toBeCloseTo(0, 5);
+    expect(BallManager.computeRackRestX(2, 3)).toBeCloseTo(spacing, 5);
+  });
+
+  it('lays two balls half a spacing apart from center', () => {
+    expect(BallManager.computeRackRestX(0, 2)).toBeCloseTo(-spacing / 2, 5);
+    expect(BallManager.computeRackRestX(1, 2)).toBeCloseTo(spacing / 2, 5);
+  });
+
+  it('keeps adjacent slots exactly one spacing apart', () => {
+    const a = BallManager.computeRackRestX(1, 4);
+    const b = BallManager.computeRackRestX(2, 4);
+    expect(b - a).toBeCloseTo(spacing, 5);
+  });
+});
