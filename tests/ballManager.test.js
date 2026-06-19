@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { LAYOUT } from '../src/constants.js';
 import { BallManager } from '../src/BallManager.js';
@@ -250,6 +250,59 @@ describe('updateReturnSettle', () => {
     const before = manager.balls[0].position.clone();
     for (let i = 0; i < 50; i++) manager.updateReturnSettle(0.033);
     expect(manager.balls[0].position.equals(before)).toBe(true);
+    manager.dispose();
+  });
+});
+
+describe('handleObstacleCollisions', () => {
+  function makeFixture(bounce) {
+    const scene = new THREE.Scene();
+    const obstacle = new THREE.Object3D();
+    obstacle.position.set(0, 0, 0);
+    obstacle.userData.radius = 0.1;
+    if (bounce !== undefined) {
+      obstacle.userData.bounce = bounce;
+    }
+
+    const game = {
+      obstacleObjects: [obstacle],
+      audio: {
+        bumper: vi.fn()
+      },
+      particles: {
+        spawnSpark: vi.fn()
+      }
+    };
+
+    const manager = new BallManager(scene, game);
+    const ball = new THREE.Object3D();
+    ball.position.set(obstacle.userData.radius + LAYOUT.ballRadius, LAYOUT.ballRadius, 0);
+    ball.userData = {
+      cooldown: 0,
+      velocity: new THREE.Vector3(-10, 0, 0)
+    };
+
+    return { manager, obstacle, ball, game };
+  }
+
+  it('uses per-obstacle bounce when present', () => {
+    const { manager, ball, game } = makeFixture(0.92);
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(ball.userData.velocity.x).toBeCloseTo(9.2, 5);
+    expect(ball.userData.velocity.y).toBeCloseTo(0.55, 5);
+    expect(game.audio.bumper).toHaveBeenCalledTimes(1);
+    expect(game.particles.spawnSpark).toHaveBeenCalledTimes(1);
+    manager.dispose();
+  });
+
+  it('falls back to the default bounce when absent', () => {
+    const { manager, ball } = makeFixture();
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(ball.userData.velocity.x).toBeCloseTo(7.8, 5);
     manager.dispose();
   });
 });

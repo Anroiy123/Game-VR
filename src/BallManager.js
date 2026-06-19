@@ -250,7 +250,8 @@ export class BallManager {
       const dist = Math.max(Math.sqrt(distSq), 0.001);
       const normal = new THREE.Vector3(dx / dist, 0, dz / dist);
       const velocity = ball.userData.velocity;
-      const reflected = velocity.clone().reflect(normal).multiplyScalar(0.78);
+      const bounce = obstacle.userData.bounce ?? 0.78;
+      const reflected = velocity.clone().reflect(normal).multiplyScalar(bounce);
       velocity.x = reflected.x;
       velocity.z = reflected.z;
       velocity.y = Math.max(velocity.y, 0.55);
