@@ -111,26 +111,46 @@ export class VRColorBowling {
   }
 
   addBallReturn() {
+    const ox = LAYOUT.returnOrigin.x;
+    const oy = LAYOUT.returnOrigin.y;
+    const oz = LAYOUT.returnOrigin.z;
+    const r = LAYOUT.ballRadius;
+    const rackWidth = LAYOUT.returnSlotSpacingX * 3 + r * 2 + 0.4;
+
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x20242d, roughness: 0.55, metalness: 0.38 });
+    const troughMat = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.7, metalness: 0.25, side: THREE.DoubleSide });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.5, metalness: 0.4 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x39e4ff, transparent: true, opacity: 0.45 });
 
-    const baseX = LAYOUT.returnOrigin.x;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 1.45), baseMat);
-    base.position.set(baseX, 0.12, 0.48);
+    // Đế hộp
+    const base = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.18, 0.62), baseMat);
+    base.position.set(ox, oy - r - 0.05, oz);
     this.scene.add(base);
 
-    [-0.21, 0.21].forEach((x) => {
-      const groove = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 0.018, 1.18),
-        new THREE.MeshStandardMaterial({ color: 0x0c1118, roughness: 0.62, metalness: 0.28 })
-      );
-      groove.position.set(baseX + x, 0.222, 0.48);
-      this.scene.add(groove);
-    });
+    // Lòng máng cong lõm (nửa dưới cylinder nằm ngang theo X)
+    const troughRadius = r * 1.55;
+    const trough = new THREE.Mesh(
+      new THREE.CylinderGeometry(troughRadius, troughRadius, rackWidth, 28, 1, true, 0, Math.PI),
+      troughMat
+    );
+    trough.rotation.z = Math.PI * 0.5; // trục cylinder dọc theo X
+    trough.rotation.y = Math.PI;       // mở phần lõm hướng lên
+    trough.position.set(ox, oy - r + troughRadius * 0.5, oz);
+    this.scene.add(trough);
 
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.12), glowMat);
-    sign.position.set(baseX, 0.42, 1.12);
-    this.scene.add(sign);
+    // Gờ sau (cao) + gờ trước (thấp)
+    const railBack = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, r * 1.1, 0.05), railMat);
+    railBack.position.set(ox, oy, oz - troughRadius);
+    this.scene.add(railBack);
+
+    const railFront = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, r * 0.55, 0.05), railMat);
+    railFront.position.set(ox, oy - r * 0.3, oz + troughRadius);
+    this.scene.add(railFront);
+
+    // Dải glow cyan ở mặt trước đế (dưới tầm bóng)
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(rackWidth * 0.85, 0.03, 0.04), glowMat);
+    glow.position.set(ox, oy - r - 0.02, oz + 0.31);
+    this.scene.add(glow);
   }
 
   addAimGuide() {
