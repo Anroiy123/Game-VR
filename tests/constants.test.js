@@ -249,13 +249,46 @@ describe('getLevelRuntimeConfig', () => {
     const runtime = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
     runtime.obstacles[0].x = 999;
     runtime.targetColorIds.push('bogus');
+    runtime.sourceColorIds.push('bogus-source');
 
     const fresh = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
+    const freshEasy = getLevelRuntimeConfig(LEVELS[2], MODE.EASY);
 
     expect(fresh.obstacles[0].x).toBe(-0.78);
     expect(fresh.targetColorIds).not.toContain('bogus');
+    expect(fresh.sourceColorIds).not.toContain('bogus-source');
     expect(LEVELS[2].targetColorIds).not.toContain('bogus');
+    expect(LEVELS[2].sourceColorIds).not.toContain('bogus-source');
+    expect(freshEasy.sourceColorIds).toEqual(['red', 'yellow', 'blue', 'white']);
     expect(LEVELS[2].obstacles).toEqual([]);
+  });
+
+  it('clones scoringColorIds from a synthetic hard runtime config', () => {
+    const syntheticLevel = {
+      id: 99,
+      label: 'Synthetic',
+      tier: TIERS.NEUTRAL,
+      hardTime: 1,
+      targetRadius: 0.2,
+      bumperHeight: 0.2,
+      targetLayout: 'fixed',
+      scoringColorIds: ['cyan', 'magenta'],
+      obstacles: [],
+      hard: {
+        scoringColorIds: ['cyan', 'magenta'],
+        obstacles: []
+      }
+    };
+
+    const runtime = getLevelRuntimeConfig(syntheticLevel, MODE.HARD);
+    runtime.scoringColorIds.push('yellow');
+
+    expect(syntheticLevel.scoringColorIds).toEqual(['cyan', 'magenta']);
+    expect(runtime.scoringColorIds).toEqual(['cyan', 'magenta', 'yellow']);
+    expect(getLevelRuntimeConfig(syntheticLevel, MODE.HARD).scoringColorIds).toEqual([
+      'cyan',
+      'magenta'
+    ]);
   });
 
   it('keeps every hard obstacle inside the lane and uses valid types', () => {
