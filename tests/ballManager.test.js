@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { LAYOUT } from '../src/constants.js';
+import { BallManager } from '../src/BallManager.js';
 
 // Test pure ball position logic (same as BallManager.getBallSpawnPosition)
 function getBallSpawnPosition(index, source = false, sourceCount = 3) {
@@ -37,6 +38,12 @@ describe('getBallSpawnPosition', () => {
       expect(pos1.x).toBeLessThan(pos2.x);
     });
 
+    it('keeps source balls clear of the lane boundary', () => {
+      const pos0 = getBallSpawnPosition(0, true, 3);
+      const laneEdge = LAYOUT.laneWidth * 0.5;
+      expect(pos0.x - LAYOUT.ballRadius).toBeGreaterThan(laneEdge + 0.15);
+    });
+
     it('handles 4 source balls with 2-column layout', () => {
       const positions = [];
       for (let i = 0; i < 4; i++) {
@@ -70,5 +77,45 @@ describe('getBallSpawnPosition', () => {
       // Row 1 should have higher Y than row 0
       expect(pos3.y).toBeGreaterThan(pos0.y);
     });
+
+    it('keeps result balls clear of the lane boundary', () => {
+      const pos2 = getBallSpawnPosition(2, false);
+      const laneEdge = -LAYOUT.laneWidth * 0.5;
+      expect(pos2.x + LAYOUT.ballRadius).toBeLessThan(laneEdge - 0.1);
+    });
+  });
+});
+
+describe('BallManager visuals', () => {
+  it('keeps the selected ball emissive color unchanged', () => {
+    const scene = new THREE.Scene();
+    const manager = new BallManager(scene, {});
+    const ball = manager.createReturnBall({ id: 'red', label: 'Red', hex: 0xff2b2b, tier: 'Primary' }, 0, {
+      source: true,
+      sourceCount: 3
+    });
+    const before = ball.material.emissive.clone();
+
+    manager.setSelectedBall(ball);
+
+    expect(ball.material.emissive.equals(before)).toBe(true);
+    manager.dispose();
+  });
+
+  it('shows a hover ring for ready balls and hides it for the selected ball', () => {
+    const scene = new THREE.Scene();
+    const manager = new BallManager(scene, {});
+    const ball = manager.createReturnBall({ id: 'blue', label: 'Blue', hex: 0x1548ff, tier: 'Primary' }, 0, {
+      source: true,
+      sourceCount: 3
+    });
+
+    manager.setHoveredBall(ball);
+    expect(manager.hoverRing.visible).toBe(true);
+    expect(manager.hoverRing.position.x).toBeCloseTo(ball.position.x, 5);
+
+    manager.setSelectedBall(ball);
+    expect(manager.hoverRing.visible).toBe(false);
+    manager.dispose();
   });
 });

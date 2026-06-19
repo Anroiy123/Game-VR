@@ -93,7 +93,7 @@ export class VRColorBowling {
 
   addLaneStripes() {
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.34 });
-    [-0.38, 0, 0.38].forEach((x) => {
+    [-0.72, -0.36, 0, 0.36, 0.72].forEach((x) => {
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(0.035, 0.012, LAYOUT.laneLength - 0.5),
         stripeMat
@@ -103,10 +103,10 @@ export class VRColorBowling {
     });
 
     const foul = new THREE.Mesh(
-      new THREE.BoxGeometry(LAYOUT.laneWidth, 0.014, 0.045),
+      new THREE.BoxGeometry(LAYOUT.laneWidth, 0.014, LAYOUT.startLineDepth),
       new THREE.MeshBasicMaterial({ color: 0xff4fd8 })
     );
-    foul.position.set(0, LAYOUT.floorY + 0.018, 0.86);
+    foul.position.set(0, LAYOUT.floorY + 0.018, LAYOUT.startLineZ);
     this.scene.add(foul);
   }
 
@@ -114,20 +114,22 @@ export class VRColorBowling {
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x20242d, roughness: 0.55, metalness: 0.38 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x39e4ff, transparent: true, opacity: 0.45 });
 
+    const baseX = LAYOUT.returnOrigin.x;
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 1.45), baseMat);
-    base.position.set(1.77, 0.12, 0.48);
+    base.position.set(baseX, 0.12, 0.48);
     this.scene.add(base);
 
-    const railGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.35, 16);
-    [-0.19, 0.19].forEach((x) => {
-      const rail = new THREE.Mesh(railGeo, baseMat);
-      rail.rotation.x = Math.PI * 0.5;
-      rail.position.set(1.77 + x, 0.28, 0.48);
-      this.scene.add(rail);
+    [-0.21, 0.21].forEach((x) => {
+      const groove = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.018, 1.18),
+        new THREE.MeshStandardMaterial({ color: 0x0c1118, roughness: 0.62, metalness: 0.28 })
+      );
+      groove.position.set(baseX + x, 0.222, 0.48);
+      this.scene.add(groove);
     });
 
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.12), glowMat);
-    sign.position.set(1.77, 0.42, 1.12);
+    sign.position.set(baseX, 0.42, 1.12);
     this.scene.add(sign);
   }
 
@@ -261,6 +263,7 @@ export class VRColorBowling {
     this.score.reset();
     this.remainingTime = this.mode === MODE.HARD ? cfg.hardTime : Infinity;
 
+    this.input.cancelDrag();
     this.balls.setSelectedBall(null);
     this.mix.clearMixSlots();
     this.hud.hideVictoryOverlay();

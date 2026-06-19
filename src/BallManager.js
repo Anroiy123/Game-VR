@@ -7,9 +7,43 @@ export class BallManager {
     this.game = game;
     this.balls = [];
     this.ballTimers = [];
+    this.selectedBall = null;
+    this.hoveredBall = null;
 
     // Shared geometry for all balls (performance)
     this.sharedBallGeo = new THREE.SphereGeometry(LAYOUT.ballRadius, 32, 32);
+    this.hoverRing = this.createHoverRing();
+  }
+
+  createHoverRing() {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(LAYOUT.ballRadius * 1.16, 0.02, 14, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0x8df6ff,
+        emissive: 0x39e4ff,
+        emissiveIntensity: 0.9,
+        transparent: true,
+        opacity: 0.95,
+        roughness: 0.18,
+        metalness: 0.35
+      })
+    );
+    ring.rotation.x = Math.PI * 0.5;
+    ring.visible = false;
+    this.scene.add(ring);
+    return ring;
+  }
+
+  restoreBallGlow(ball) {
+    if (!ball?.material?.emissive) return;
+    ball.material.emissive.setHex(ball.userData.colorHex);
+    ball.material.emissive.multiplyScalar(0.08);
+  }
+
+  positionHoverRing(ball) {
+    if (!ball) return;
+    this.hoverRing.position.copy(ball.position);
+    this.hoverRing.position.y += 0.03;
   }
 
   getLevelSourceColors(cfg) {
@@ -220,18 +254,40 @@ export class BallManager {
   }
 
   setSelectedBall(ball) {
-    if (this.selectedBall?.material?.emissive) {
-      this.selectedBall.material.emissive.setHex(this.selectedBall.userData.colorHex);
-      this.selectedBall.material.emissive.multiplyScalar(0.08);
-    }
+    this.restoreBallGlow(this.selectedBall);
     this.selectedBall = ball;
-    if (this.selectedBall?.material?.emissive) {
-      this.selectedBall.material.emissive.setHex(0xffffff);
+    if (ball && this.hoveredBall === ball) {
+      this.setHoveredBall(null);
     }
+  }
+
+  setHoveredBall(ball) {
+    const canShow =
+      ball &&
+      ball !== this.selectedBall &&
+      ball.userData?.state === 'ready' &&
+      ball.visible !== false;
+
+    this.hoveredBall = canShow ? ball : null;
+    this.hoverRing.visible = Boolean(this.hoveredBall);
+
+    if (this.hoveredBall) {
+      this.positionHoverRing(this.hoveredBall);
+    }
+  }
+
+  updateHoverRing() {
+    if (!this.hoveredBall || !this.hoverRing.visible) return;
+    if (this.hoveredBall.userData?.state !== 'ready' || this.hoveredBall.visible === false) {
+      this.setHoveredBall(null);
+      return;
+    }
+    this.positionHoverRing(this.hoveredBall);
   }
 
   clear() {
     this.cancelTimers();
+    this.setHoveredBall(null);
     this.balls.forEach((ball) => {
       this.scene.remove(ball);
       ball.material.dispose();
@@ -247,6 +303,9 @@ export class BallManager {
 
   dispose() {
     this.clear();
+    this.scene.remove(this.hoverRing);
+    this.hoverRing.geometry.dispose();
+    this.hoverRing.material.dispose();
     this.sharedBallGeo.dispose();
   }
 }

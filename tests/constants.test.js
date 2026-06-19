@@ -111,6 +111,17 @@ describe('LEVELS', () => {
     expect(level.targetColorIds).toHaveLength(18);
   });
 
+  it('level 3 targets are at least as large as level 2 targets', () => {
+    expect(LEVELS[2].targetRadius).toBeGreaterThanOrEqual(LEVELS[1].targetRadius);
+  });
+
+  it('level 3 outer targets fit within the lane width', () => {
+    const columns = Math.ceil(LEVELS[2].targetColorIds.length / 3);
+    const outerCenterX = ((columns - 1) * 0.5) * LAYOUT.targetDenseSpacingX;
+    const outerEdgeX = outerCenterX + LEVELS[2].targetRadius;
+    expect(outerEdgeX).toBeLessThanOrEqual(LAYOUT.laneWidth * 0.5);
+  });
+
   it('each level has required fields', () => {
     LEVELS.forEach((level) => {
       expect(level).toHaveProperty('id');
@@ -137,6 +148,9 @@ describe('LAYOUT', () => {
     expect(LAYOUT).toHaveProperty('ballRadius');
     expect(LAYOUT).toHaveProperty('laneWidth');
     expect(LAYOUT).toHaveProperty('laneLength');
+    expect(LAYOUT).toHaveProperty('startLineZ');
+    expect(LAYOUT).toHaveProperty('startLineDepth');
+    expect(LAYOUT).toHaveProperty('targetDenseSpacingX');
     expect(LAYOUT).toHaveProperty('targetZ');
     expect(LAYOUT).toHaveProperty('mixBoxCenter');
     expect(LAYOUT.mixSlotPositions).toHaveLength(2);

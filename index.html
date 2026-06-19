@@ -21,16 +21,20 @@
           <button id="nextBtn">Next Level</button>
           <button id="resetBtn">Reset</button>
         </div>
-        <ol>
-          <li>Desktop: Nhấn giữ vào bóng rồi kéo ra đường băng và thả để đặt bóng.</li>
-          <li>Desktop: Sau khi đặt, nhấn giữ lại từ bóng và kéo ngược lại để ngắm rồi thả để bắn; đường ngắm hiển thị hướng bóng nảy khi đập tường.</li>
-          <li>Level 2: Đặt 2 bóng Primary vào hộp mix để tạo bóng Secondary.</li>
-          <li>Level 3: Dùng White để tạo Tint; dùng Secondary + Primary để tạo Tertiary.</li>
-          <li>Bắn trúng bia ở hàng dưới để kéo bia phía trên cùng cột rơi xuống.</li>
-          <li>VR: Dùng controller nhặt bóng, vung tay và thả để ném xuống lane.</li>
-          <li>Nhấn F để đưa camera về vùng gameplay nếu lạc góc nhìn.</li>
-        </ol>
       </aside>
+
+      <aside id="powerMeter" class="power-meter" aria-hidden="true" aria-label="Lực kéo hiện tại">
+        <span class="power-meter__label">Lực</span>
+        <div class="power-meter__track">
+          <div id="powerMeterFill" class="power-meter__fill"></div>
+        </div>
+        <span id="powerMeterValue" class="power-meter__value">0%</span>
+      </aside>
+
+      <div id="targetTooltip" class="target-tooltip" role="tooltip" aria-hidden="true">
+        <span id="targetTooltipSwatch" class="target-tooltip__swatch"></span>
+        <span id="targetTooltipLabel" class="target-tooltip__label"></span>
+      </div>
 
       <section id="victoryOverlay" aria-live="polite" aria-hidden="true">
         <div class="victory-card">

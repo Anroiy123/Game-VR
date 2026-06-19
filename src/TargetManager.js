@@ -45,7 +45,7 @@ export class TargetManager {
       const rows = Math.ceil(count / columns);
       const row = Math.floor(index / columns);
       const col = index % columns;
-      const x = (col - (columns - 1) * 0.5) * 0.34;
+      const x = (col - (columns - 1) * 0.5) * LAYOUT.targetDenseSpacingX;
       const y = this.getTargetStackY(row, rows);
       return {
         position: new THREE.Vector3(x, y, LAYOUT.targetZ),

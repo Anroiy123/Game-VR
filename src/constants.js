@@ -77,7 +77,7 @@ export const LEVELS = [
     label: 'Level 3 - Mix Tertiary & Tint',
     tier: TIERS.TINT,
     hardTime: 130,
-    targetRadius: 0.11,
+    targetRadius: 0.2,
     bumperHeight: 0.18,
     targetLayout: 'fixed',
     mixing: true,
@@ -102,21 +102,24 @@ export const LAYOUT = {
   floorY: 0,
   ballRadius: 0.16,
   mixSpawnLift: 0.38,
-  laneWidth: 2.28,
+  laneWidth: 3.0,
   laneLength: 8.8,
   laneStartZ: 1.0,
   laneEndZ: -7.8,
-  releasePoint: new THREE.Vector3(0, 0.2, 0.78),
-  returnOrigin: new THREE.Vector3(1.75, 0.33, 0.78),
-  resultOrigin: new THREE.Vector3(-1.58, 0.35, -0.1),
-  mixBoxCenter: new THREE.Vector3(-1.55, 0.22, 0.72),
+  startLineZ: 0.68,
+  startLineDepth: 0.045,
+  releasePoint: new THREE.Vector3(0, 0.2, 0.68),
+  returnOrigin: new THREE.Vector3(2.38, 0.33, 0.78),
+  resultOrigin: new THREE.Vector3(-2.5, 0.35, -0.1),
+  mixBoxCenter: new THREE.Vector3(-2.3, 0.22, 0.72),
   mixSlotPositions: [
-    new THREE.Vector3(-1.77, 0.43, 0.72),
-    new THREE.Vector3(-1.33, 0.43, 0.72)
+    new THREE.Vector3(-2.52, 0.43, 0.72),
+    new THREE.Vector3(-2.08, 0.43, 0.72)
   ],
   targetZ: -7.25,
   targetY: 0.34,
-  targetStackGap: 0.28,
+  targetDenseSpacingX: 0.46,
+  targetStackGap: 0.46,
   targetHitPadding: 0.14
 };
 
