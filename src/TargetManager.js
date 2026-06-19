@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, LEVELS, LAYOUT } from './constants.js';
+import { COLORS, LAYOUT } from './constants.js';
 
 export class TargetManager {
   constructor(scene, game) {
@@ -7,6 +7,7 @@ export class TargetManager {
     this.game = game;
     this.targets = [];
     this.rouletteGroup = null;
+    this.currentConfig = null;
 
     // Shared geometries (performance)
     this._geoCache = {};
@@ -112,11 +113,12 @@ export class TargetManager {
   }
 
   buildTargets(cfg) {
+    this.currentConfig = cfg;
     const colors = this.getLevelTargetColors(cfg);
     const parent = cfg.targetLayout === 'roulette' ? new THREE.Group() : this.scene;
 
     if (cfg.targetLayout === 'roulette') {
-      parent.position.set(0, 0.72, LAYOUT.targetZ);
+      parent.position.set(0, cfg.rouletteCenterY ?? 0.72, LAYOUT.targetZ);
       this.scene.add(parent);
       this.rouletteGroup = parent;
     }
@@ -125,8 +127,10 @@ export class TargetManager {
       const target = this.createTarget(color, cfg.targetRadius);
 
       if (cfg.targetLayout === 'roulette') {
+        const radiusX = cfg.rouletteRadiusX ?? 0.72;
+        const radiusY = cfg.rouletteRadiusY ?? 0.44;
         const angle = (index / colors.length) * Math.PI * 2;
-        target.position.set(Math.cos(angle) * 0.72, Math.sin(angle) * 0.44, 0);
+        target.position.set(Math.cos(angle) * radiusX, Math.sin(angle) * radiusY, 0);
         target.userData.localOffset = target.position.clone();
         parent.add(target);
       } else {
@@ -184,7 +188,7 @@ export class TargetManager {
 
   onCorrectHit(ball, target, center) {
     target.userData.completed = true;
-    const cfg = LEVELS[this.game.currentLevelIndex];
+    const cfg = this.currentConfig;
     target.visible = false;
     const droppedTargets = this.dropTargetsAbove(target);
     this.game.score.addHit(100);
@@ -265,9 +269,9 @@ export class TargetManager {
   }
 
   animateTargets(dt) {
-    const cfg = LEVELS[this.game.currentLevelIndex];
+    const speed = this.currentConfig?.rouletteSpeed ?? 0;
     if (this.rouletteGroup && this.game.levelRunning) {
-      this.rouletteGroup.rotation.z += (cfg.rouletteSpeed || 0) * dt;
+      this.rouletteGroup.rotation.z += speed * dt;
     }
 
     this.targets.forEach((target) => {
@@ -299,6 +303,8 @@ export class TargetManager {
       this.scene.remove(this.rouletteGroup);
       this.rouletteGroup = null;
     }
+
+    this.currentConfig = null;
   }
 
   dispose() {

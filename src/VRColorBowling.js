@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/examples/jsm/webxr/VRButton.js';
-import { LEVELS, MODE, LAYOUT, AIM } from './constants.js';
+import { LEVELS, MODE, LAYOUT, AIM, getLevelRuntimeConfig } from './constants.js';
 import { AudioEngine } from './AudioEngine.js';
 import { ParticlePool } from './ParticlePool.js';
 import { BallManager } from './BallManager.js';
@@ -286,7 +286,8 @@ export class VRColorBowling {
       return;
     }
 
-    const cfg = LEVELS[levelId - 1];
+    const baseCfg = LEVELS[levelId - 1];
+    const cfg = getLevelRuntimeConfig(baseCfg, this.mode);
     this.currentLevelIndex = levelId - 1;
     this.levelRunning = true;
     this.score.reset();
@@ -302,12 +303,13 @@ export class VRColorBowling {
     this.targets.buildTargets(cfg);
     this.balls.spawnReturnBalls(cfg);
     this.input.focusDesktopView();
+    const targetHint = cfg.targetLayout === 'roulette' ? 'bia đang xoay' : 'bia cố định';
 
     if (cfg.mixing) {
-      this.hud.updateHud(`${cfg.label}: đặt 2 bóng vào hộp mix để tạo màu mới, rồi ném bóng đúng màu vào target.`,
+      this.hud.updateHud(`${cfg.label}: đặt 2 bóng vào hộp mix để tạo màu mới, rồi ném bóng đúng màu vào ${targetHint}.`,
         this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
     } else {
-      this.hud.updateHud(`${cfg.label}: ném bóng đúng màu vào bia cố định.`,
+      this.hud.updateHud(`${cfg.label}: ném bóng đúng màu vào ${targetHint}.`,
         this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
     }
   }

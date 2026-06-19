@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
-import { LAYOUT } from '../src/constants.js';
+import { LEVELS, MODE, LAYOUT, getLevelRuntimeConfig } from '../src/constants.js';
+import { TargetManager } from '../src/TargetManager.js';
 
 // Test pure target layout functions (same logic as TargetManager)
 function getTargetStackY(row, rows) {
@@ -140,5 +141,118 @@ describe('distancePointToBallPath', () => {
     const end = new THREE.Vector3(1, 2, 3);
     const point = new THREE.Vector3(4, 5, 6);
     expect(distancePointToBallPath(point, start, end)).toBeCloseTo(point.distanceTo(end), 5);
+  });
+});
+
+describe('roulette runtime layout', () => {
+  function buildManager(levelIndex) {
+    const scene = new THREE.Scene();
+    const game = { levelRunning: true };
+    const manager = new TargetManager(scene, game);
+    const cfg = getLevelRuntimeConfig(LEVELS[levelIndex], MODE.HARD);
+    manager.buildTargets(cfg);
+    return { manager, cfg };
+  }
+
+  it('Hard Level 2 creates rouletteGroup and parents all targets under it', () => {
+    const { manager, cfg } = buildManager(1);
+
+    try {
+      expect(manager.rouletteGroup).not.toBeNull();
+      expect(manager.targets).toHaveLength(cfg.targetColorIds.length);
+      manager.targets.forEach((target) => {
+        expect(target.parent).toBe(manager.rouletteGroup);
+      });
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('Hard Level 3 fits 18 targets around the configured ellipse with no adjacent overlaps', () => {
+    const { manager, cfg } = buildManager(2);
+
+    try {
+      expect(manager.targets).toHaveLength(18);
+
+      let minAdjacentDistance = Infinity;
+      for (let i = 0; i < manager.targets.length; i += 1) {
+        const current = manager.targets[i].position;
+        const next = manager.targets[(i + 1) % manager.targets.length].position;
+        minAdjacentDistance = Math.min(minAdjacentDistance, current.distanceTo(next));
+      }
+
+      expect(minAdjacentDistance).toBeGreaterThanOrEqual(cfg.targetRadius * 2 - 0.001);
+      expect(cfg.rouletteRadiusX + cfg.targetRadius).toBeLessThan(LAYOUT.laneWidth / 2);
+      expect(cfg.rouletteCenterY - cfg.rouletteRadiusY - cfg.targetRadius).toBeGreaterThanOrEqual(LAYOUT.floorY - 0.001);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('animateTargets rotates rouletteGroup by runtime rouletteSpeed', () => {
+    const { manager, cfg } = buildManager(1);
+
+    try {
+      manager.animateTargets(0.5);
+      expect(manager.rouletteGroup.rotation.z).toBeCloseTo(cfg.rouletteSpeed * 0.5, 5);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('first Level 2 target world position changes after roulette rotation', () => {
+    const { manager } = buildManager(1);
+
+    try {
+      const before = new THREE.Vector3();
+      const after = new THREE.Vector3();
+
+      manager.targets[0].updateMatrixWorld(true);
+      manager.targets[0].getWorldPosition(before);
+
+      manager.animateTargets(0.5);
+      manager.rouletteGroup.updateMatrixWorld(true);
+      manager.targets[0].updateMatrixWorld(true);
+      manager.targets[0].getWorldPosition(after);
+
+      expect(before.distanceTo(after)).toBeGreaterThan(0.01);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('detects a correct collision against a rotated Level 2 target using world position', () => {
+    const { manager } = buildManager(1);
+
+    try {
+      manager.animateTargets(0.5);
+      manager.rouletteGroup.updateMatrixWorld(true);
+
+      const target = manager.targets[0];
+      const center = new THREE.Vector3();
+      target.getWorldPosition(center);
+
+      manager.game.balls = {
+        distancePointToBallPath: (point) => point.distanceTo(center)
+      };
+      manager.onCorrectHit = vi.fn();
+
+      const ball = {
+        position: center.clone(),
+        userData: {
+          cooldown: 0,
+          previousPosition: center.clone().add(new THREE.Vector3(0, 0, 0.5)),
+          colorId: target.userData.colorId
+        }
+      };
+
+      manager.handleTargetCollisions(ball);
+
+      expect(manager.onCorrectHit).toHaveBeenCalledTimes(1);
+      expect(manager.onCorrectHit.mock.calls[0][1]).toBe(target);
+      expect(manager.onCorrectHit.mock.calls[0][2].distanceTo(center)).toBeLessThanOrEqual(0.001);
+    } finally {
+      manager.dispose();
+    }
   });
 });
