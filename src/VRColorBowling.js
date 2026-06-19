@@ -356,6 +356,7 @@ export class VRColorBowling {
     this.input.update();
     this.targets.animateTargets(dt);
     this.balls.balls.forEach((ball) => this.balls.updateBallPhysics(ball, dt));
+    this.balls.updateReturnSettle(dt);
     this.particles.update(dt);
     this.balls.stopRollingIfIdle();
 

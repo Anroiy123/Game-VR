@@ -98,6 +98,7 @@ export class BallManager {
       rollAngle: 0,
       cooldown: 0,
       spent: false,
+      slotIndex: index,
       ...extraData
     };
 
@@ -287,6 +288,25 @@ export class BallManager {
       return;
     }
     this.positionHoverRing(this.hoveredBall);
+  }
+
+  updateReturnSettle(dt) {
+    const ready = this.balls
+      .filter((ball) => ball.userData.state === 'ready' && ball.visible !== false)
+      .sort((a, b) => a.userData.slotIndex - b.userData.slotIndex);
+
+    const n = ready.length;
+    const alpha = 1 - Math.exp(-LAYOUT.returnSettleSpeed * dt);
+
+    ready.forEach((ball, i) => {
+      const targetX = LAYOUT.returnOrigin.x + BallManager.computeRackRestX(i, n);
+      const prevX = ball.position.x;
+      ball.position.x += (targetX - prevX) * alpha;
+      ball.position.y += (LAYOUT.returnOrigin.y - ball.position.y) * alpha;
+      ball.position.z += (LAYOUT.returnOrigin.z - ball.position.z) * alpha;
+      const deltaX = ball.position.x - prevX;
+      ball.rotation.z -= deltaX / LAYOUT.ballRadius;
+    });
   }
 
   clear() {

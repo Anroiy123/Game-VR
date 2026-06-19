@@ -144,3 +144,37 @@ describe('computeRackRestX', () => {
     expect(b - a).toBeCloseTo(spacing, 5);
   });
 });
+
+describe('updateReturnSettle', () => {
+  function makeManager() {
+    const scene = new THREE.Scene();
+    const manager = new BallManager(scene, {});
+    const reds = [
+      { id: 'red', label: 'Red', hex: 0xff2b2b, tier: 'Primary' },
+      { id: 'yellow', label: 'Yellow', hex: 0xffef00, tier: 'Primary' },
+      { id: 'blue', label: 'Blue', hex: 0x1548ff, tier: 'Primary' }
+    ];
+    reds.forEach((c, i) => manager.createReturnBall(c, i, { source: true, sourceCount: 3 }));
+    return manager;
+  }
+
+  it('pulls remaining ready balls toward centered rest positions', () => {
+    const manager = makeManager();
+    manager.balls[1].userData.state = 'held';
+    for (let i = 0; i < 200; i++) manager.updateReturnSettle(0.033);
+    const ready = manager.balls.filter((b) => b.userData.state === 'ready');
+    const xs = ready.map((b) => b.position.x).sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(LAYOUT.returnOrigin.x - LAYOUT.returnSlotSpacingX / 2, 2);
+    expect(xs[1]).toBeCloseTo(LAYOUT.returnOrigin.x + LAYOUT.returnSlotSpacingX / 2, 2);
+    manager.dispose();
+  });
+
+  it('does not move balls that are not ready', () => {
+    const manager = makeManager();
+    manager.balls[0].userData.state = 'rolling';
+    const before = manager.balls[0].position.clone();
+    for (let i = 0; i < 50; i++) manager.updateReturnSettle(0.033);
+    expect(manager.balls[0].position.equals(before)).toBe(true);
+    manager.dispose();
+  });
+});
