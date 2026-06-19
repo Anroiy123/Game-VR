@@ -6,6 +6,37 @@ export class BallManager {
     return (slotIndex - (readyCount - 1) * 0.5) * LAYOUT.returnSlotSpacingX;
   }
 
+  static computeShelfGridOffset(slotIndex, columns) {
+    const col = slotIndex % columns;
+    const row = Math.floor(slotIndex / columns);
+    return new THREE.Vector3(
+      (col - (columns - 1) * 0.5) * LAYOUT.returnSlotSpacingX,
+      row * 0.03,
+      -row * LAYOUT.returnSlotSpacingZ
+    );
+  }
+
+  static computeResultShelfOffset(slotIndex) {
+    let offset = slotIndex;
+    const rows = LAYOUT.resultShelfRowSlots;
+    const spacingX = LAYOUT.resultShelfSlotSpacingX;
+
+    for (let row = 0; row < rows.length; row += 1) {
+      const columns = rows[row];
+      if (offset < columns) {
+        const z = -(rows.length - 1 - row) * LAYOUT.returnSlotSpacingZ;
+        return new THREE.Vector3(
+          (offset - (columns - 1) * 0.5) * spacingX,
+          row * 0.03,
+          z
+        );
+      }
+      offset -= columns;
+    }
+
+    return new THREE.Vector3();
+  }
+
   constructor(scene, game) {
     this.scene = scene;
     this.game = game;
@@ -13,6 +44,7 @@ export class BallManager {
     this.ballTimers = [];
     this.selectedBall = null;
     this.hoveredBall = null;
+    this.resultShelfOrder = 0;
 
     // Shared geometry for all balls (performance)
     this.sharedBallGeo = new THREE.SphereGeometry(LAYOUT.ballRadius, 32, 32);
@@ -60,19 +92,11 @@ export class BallManager {
 
   getBallSpawnPosition(index, source = false, sourceCount = 3) {
     if (source) {
-      const columns = sourceCount <= 3 ? sourceCount : 2;
-      const row = Math.floor(index / columns);
-      const col = index % columns;
-      const x = (col - (columns - 1) * 0.5) * 0.44;
-      const z = -row * 0.38;
-      return LAYOUT.returnOrigin.clone().add(new THREE.Vector3(x, row * 0.03, z));
+      const columns = sourceCount <= 4 ? sourceCount : 2;
+      return LAYOUT.returnOrigin.clone().add(BallManager.computeShelfGridOffset(index, columns));
     }
 
-    const row = Math.floor(index / 3);
-    const col = index % 3;
-    return LAYOUT.resultOrigin.clone().add(
-      new THREE.Vector3(col * 0.34, row * LAYOUT.mixSpawnLift, -col * 0.28 - row * 0.12)
-    );
+    return LAYOUT.resultReturnOrigin.clone().add(BallManager.computeResultShelfOffset(index));
   }
 
   createReturnBall(color, index, extraData = {}) {
@@ -112,6 +136,41 @@ export class BallManager {
     colors.forEach((color, index) =>
       this.createReturnBall(color, index, { source: true, sourceCount: colors.length })
     );
+  }
+
+  getMaxResultShelfSlots() {
+    return LAYOUT.resultShelfRowSlots.reduce((total, slots) => total + slots, 0);
+  }
+
+  isActiveMixedBall(ball) {
+    return Boolean(ball && !ball.userData.source && !ball.userData.spent);
+  }
+
+  getActiveMixedBalls(excludeBall = null) {
+    return this.balls.filter((ball) => this.isActiveMixedBall(ball) && ball !== excludeBall);
+  }
+
+  getAvailableResultShelfSlot(excludeBall = null) {
+    const usedSlots = new Set(
+      this.getActiveMixedBalls(excludeBall)
+        .map((ball) => ball.userData.resultShelfSlot)
+        .filter((slot) => slot !== undefined)
+    );
+
+    for (let slot = 0; slot < this.getMaxResultShelfSlots(); slot += 1) {
+      if (!usedSlots.has(slot)) return slot;
+    }
+    return null;
+  }
+
+  getOldestReadyMixedBall() {
+    return this.getActiveMixedBalls()
+      .filter((ball) =>
+        ball.userData.state === 'ready' &&
+        ball.visible !== false &&
+        ball !== this.selectedBall
+      )
+      .sort((a, b) => (a.userData.resultShelfOrder ?? 0) - (b.userData.resultShelfOrder ?? 0))[0] || null;
   }
 
   launchBall(ball, position, velocity) {
@@ -291,19 +350,45 @@ export class BallManager {
   }
 
   updateReturnSettle(dt) {
-    const ready = this.balls
-      .filter((ball) => ball.userData.state === 'ready' && ball.visible !== false)
+    const sourceReady = this.balls
+      .filter(
+        (ball) =>
+          ball.userData.state === 'ready' &&
+          ball.visible !== false &&
+          ball.userData.source === true &&
+          ball !== this.selectedBall
+      )
       .sort((a, b) => a.userData.slotIndex - b.userData.slotIndex);
 
-    const n = ready.length;
     const alpha = 1 - Math.exp(-LAYOUT.returnSettleSpeed * dt);
 
-    ready.forEach((ball, i) => {
-      const targetX = LAYOUT.returnOrigin.x + BallManager.computeRackRestX(i, n);
+    sourceReady.forEach((ball, i) => {
+      const targetX = LAYOUT.returnOrigin.x + BallManager.computeRackRestX(i, sourceReady.length);
       const prevX = ball.position.x;
       ball.position.x += (targetX - prevX) * alpha;
       ball.position.y += (LAYOUT.returnOrigin.y - ball.position.y) * alpha;
       ball.position.z += (LAYOUT.returnOrigin.z - ball.position.z) * alpha;
+      const deltaX = ball.position.x - prevX;
+      ball.rotation.z -= deltaX / LAYOUT.ballRadius;
+    });
+
+    const resultReady = this.balls
+      .filter(
+        (ball) =>
+          ball.userData.state === 'ready' &&
+          ball.visible !== false &&
+          !ball.userData.source &&
+          ball.userData.resultShelfSlot !== undefined &&
+          ball !== this.selectedBall
+      )
+      .sort((a, b) => a.userData.resultShelfSlot - b.userData.resultShelfSlot);
+
+    resultReady.forEach((ball) => {
+      const target = this.getBallSpawnPosition(ball.userData.resultShelfSlot, false);
+      const prevX = ball.position.x;
+      ball.position.x += (target.x - ball.position.x) * alpha;
+      ball.position.y += (target.y - ball.position.y) * alpha;
+      ball.position.z += (target.z - ball.position.z) * alpha;
       const deltaX = ball.position.x - prevX;
       ball.rotation.z -= deltaX / LAYOUT.ballRadius;
     });
@@ -318,6 +403,7 @@ export class BallManager {
     });
     this.balls = [];
     this.selectedBall = null;
+    this.resultShelfOrder = 0;
   }
 
   cancelTimers() {

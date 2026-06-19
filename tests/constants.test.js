@@ -153,7 +153,11 @@ describe('LAYOUT', () => {
     expect(LAYOUT).toHaveProperty('targetDenseSpacingX');
     expect(LAYOUT).toHaveProperty('targetZ');
     expect(LAYOUT).toHaveProperty('mixBoxCenter');
+    expect(LAYOUT).toHaveProperty('resultReturnOrigin');
     expect(LAYOUT.mixSlotPositions).toHaveLength(2);
+    expect(LAYOUT.resultShelfRowSlots).toEqual([2, 4]);
+    expect(LAYOUT.resultShelfRowSlots.reduce((total, slots) => total + slots, 0)).toBe(6);
+    expect(LAYOUT.resultShelfSlotSpacingX).toBeCloseTo(0.36, 5);
   });
 });
 
@@ -161,8 +165,9 @@ describe('AIM constants', () => {
   it('exposes drag-to-shoot tuning values', () => {
     expect(AIM.minDragPx).toBeGreaterThan(0);
     expect(AIM.pixelsForMaxPower).toBeGreaterThan(AIM.minDragPx);
-    expect(AIM.minPower).toBeLessThan(AIM.maxPower);
-    expect(AIM.maxDirDeg).toBeGreaterThan(0);
+    expect(AIM.minPower).toBeCloseTo(7.8, 5);
+    expect(AIM.maxPower).toBeCloseTo(14.4, 5);
+    expect(AIM.maxDirDeg).toBe(50);
     expect(AIM.launchAngleDeg).toBeGreaterThan(0);
     expect(AIM.trajectoryPoints).toBeGreaterThanOrEqual(2);
   });
@@ -175,6 +180,11 @@ describe('LAYOUT ball return rack', () => {
 
   it('exposes rack slot spacing and settle speed', () => {
     expect(LAYOUT.returnSlotSpacingX).toBeCloseTo(0.44, 5);
+    expect(LAYOUT.returnSlotSpacingZ).toBeCloseTo(0.38, 5);
     expect(LAYOUT.returnSettleSpeed).toBeGreaterThan(0);
+  });
+
+  it('aligns source and mixed ball shelves in parallel across the lane', () => {
+    expect(LAYOUT.returnOrigin.z).toBeCloseTo(LAYOUT.resultReturnOrigin.z, 5);
   });
 });

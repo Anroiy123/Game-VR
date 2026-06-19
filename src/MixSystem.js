@@ -127,18 +127,46 @@ export class MixSystem {
     const existing = this.game.balls.balls.find(
       (candidate) => candidate.userData.colorId === resultId && !candidate.userData.source && !candidate.userData.spent
     );
-    const resultIndex = this.game.balls.balls.filter((candidate) => !candidate.userData.source).length;
-    const resultBall = existing || this.game.balls.createReturnBall(resultColor, resultIndex, {
+
+    let resultSlot = existing?.userData.resultShelfSlot;
+    if (resultSlot === undefined) {
+      resultSlot = this.game.balls.getAvailableResultShelfSlot(existing);
+    }
+
+    if (resultSlot === null) {
+      const retiredBall = this.game.balls.getOldestReadyMixedBall();
+      if (!retiredBall) {
+        this.game.particles.spawnSmoke(center);
+        this.game.audio.wrong();
+        this.game.hud.updateHud(
+          'Giá bóng mix đã đầy. Hãy dùng bớt bóng đang có trước khi mix thêm.',
+          this.game.currentLevelIndex, this.game.mode, this.game.score.score,
+          this.game.score.correctHits, this.game.remainingTime
+        );
+        this.releaseMixSlotBall(firstBall, 0.35);
+        this.releaseMixSlotBall(secondBall, 0.35);
+        return;
+      }
+
+      resultSlot = retiredBall.userData.resultShelfSlot;
+      this.game.balls.retireMixedBall(retiredBall);
+    }
+
+    const resultBall = existing || this.game.balls.createReturnBall(resultColor, resultSlot, {
       source: false,
+      resultShelfSlot: resultSlot,
       mixedFrom: [firstBall.userData.colorId, secondBall.userData.colorId]
     });
     this.game.targets.revealMixedTarget(resultId);
 
+    resultBall.userData.resultShelfSlot = resultSlot;
+    resultBall.userData.resultShelfOrder = this.game.balls.resultShelfOrder += 1;
+    resultBall.userData.spawn = this.game.balls.getBallSpawnPosition(resultSlot, false);
     resultBall.visible = true;
     resultBall.userData.state = 'ready';
     resultBall.userData.spent = false;
     resultBall.userData.velocity.set(0, 0, 0);
-    resultBall.position.copy(resultBall.userData.spawn);
+    resultBall.position.copy(center);
 
     this.releaseMixSlotBall(firstBall, 0.45);
     this.releaseMixSlotBall(secondBall, 0.45);

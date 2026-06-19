@@ -111,45 +111,56 @@ export class VRColorBowling {
   }
 
   addBallReturn() {
-    const ox = LAYOUT.returnOrigin.x;
-    const oy = LAYOUT.returnOrigin.y;
-    const oz = LAYOUT.returnOrigin.z;
+    this.addBallShelf(LAYOUT.returnOrigin, [4], 0x39e4ff);
+    this.addBallShelf(LAYOUT.resultReturnOrigin, LAYOUT.resultShelfRowSlots, 0xffd24a, LAYOUT.resultShelfSlotSpacingX);
+  }
+
+  addBallShelf(origin, rowSlots, glowColor, slotSpacingX = LAYOUT.returnSlotSpacingX) {
+    const ox = origin.x;
+    const oy = origin.y;
     const r = LAYOUT.ballRadius;
-    const rackWidth = LAYOUT.returnSlotSpacingX * 3 + r * 2 + 0.4;
+    const maxColumns = Math.max(...rowSlots);
+    const rackWidth = slotSpacingX * (maxColumns - 1) + r * 2 + 0.4;
+    const rackDepth = 0.62 + LAYOUT.returnSlotSpacingZ * (rowSlots.length - 1);
+    const baseZ = origin.z - LAYOUT.returnSlotSpacingZ * (rowSlots.length - 1) * 0.5;
 
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x20242d, roughness: 0.55, metalness: 0.38 });
     const troughMat = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.7, metalness: 0.25, side: THREE.DoubleSide });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.5, metalness: 0.4 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x39e4ff, transparent: true, opacity: 0.45 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.45 });
 
     // Đế hộp
-    const base = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.18, 0.62), baseMat);
-    base.position.set(ox, oy - r - 0.05, oz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.18, rackDepth), baseMat);
+    base.position.set(ox, oy - r - 0.05, baseZ);
     this.scene.add(base);
 
-    // Lòng máng cong lõm (nửa dưới cylinder nằm ngang theo X)
     const troughRadius = r * 1.55;
-    const trough = new THREE.Mesh(
-      new THREE.CylinderGeometry(troughRadius, troughRadius, rackWidth, 28, 1, true, 0, Math.PI),
-      troughMat
-    );
-    trough.rotation.z = Math.PI * 0.5; // trục cylinder dọc theo X
-    trough.rotation.y = Math.PI;       // mở phần lõm hướng lên
-    trough.position.set(ox, oy - r + troughRadius * 0.5, oz);
-    this.scene.add(trough);
+    for (let row = 0; row < rowSlots.length; row += 1) {
+      const columns = rowSlots[row];
+      const rowWidth = slotSpacingX * (columns - 1) + r * 2 + 0.4;
+      const rowZ = origin.z - (rowSlots.length - 1 - row) * LAYOUT.returnSlotSpacingZ;
 
-    // Gờ sau (cao) + gờ trước (thấp)
-    const railBack = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, r * 1.1, 0.05), railMat);
-    railBack.position.set(ox, oy, oz - troughRadius);
-    this.scene.add(railBack);
+      // Lòng máng cong lõm (nửa dưới cylinder nằm ngang theo X)
+      const trough = new THREE.Mesh(
+        new THREE.CylinderGeometry(troughRadius, troughRadius, rowWidth, 28, 1, true, 0, Math.PI),
+        troughMat.clone()
+      );
+      trough.rotation.z = -Math.PI * 0.5; // trục cylinder dọc theo X, phần đặc nằm dưới (lòng máng lõm lên)
+      trough.position.set(ox, oy - r + troughRadius, rowZ);
+      this.scene.add(trough);
 
-    const railFront = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, r * 0.55, 0.05), railMat);
-    railFront.position.set(ox, oy - r * 0.3, oz + troughRadius);
-    this.scene.add(railFront);
+      // Gờ sau (cao) + gờ trước (thấp)
+      const railBack = new THREE.Mesh(new THREE.BoxGeometry(rowWidth, r * 1.1, 0.05), railMat.clone());
+      railBack.position.set(ox, oy, rowZ - troughRadius);
+      this.scene.add(railBack);
 
-    // Dải glow cyan ở mặt trước đế (dưới tầm bóng)
+      const railFront = new THREE.Mesh(new THREE.BoxGeometry(rowWidth, r * 0.55, 0.05), railMat.clone());
+      railFront.position.set(ox, oy - r * 0.3, rowZ + troughRadius);
+      this.scene.add(railFront);
+    }
+
     const glow = new THREE.Mesh(new THREE.BoxGeometry(rackWidth * 0.85, 0.03, 0.04), glowMat);
-    glow.position.set(ox, oy - r - 0.02, oz + 0.31);
+    glow.position.set(ox, oy - r - 0.02, origin.z + 0.31);
     this.scene.add(glow);
   }
 
@@ -244,7 +255,14 @@ export class VRColorBowling {
     });
 
     this.hud.ui.nextBtn.addEventListener('click', () => {
-      const next = Math.min(this.currentLevelIndex + 2, 3);
+      const next = this.currentLevelIndex + 2;
+      if (next > LEVELS.length) {
+        this.hud.updateHud('Bạn đang ở level cuối.',
+          this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+        return;
+      }
+
+      this.unlockedLevel = Math.max(this.unlockedLevel, next);
       this.hud.hideVictoryOverlay();
       this.startLevel(next);
     });

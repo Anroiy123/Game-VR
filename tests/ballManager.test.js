@@ -5,20 +5,43 @@ import { BallManager } from '../src/BallManager.js';
 
 // Test pure ball position logic (same as BallManager.getBallSpawnPosition)
 function getBallSpawnPosition(index, source = false, sourceCount = 3) {
+  const getShelfGridOffset = (slotIndex, columns) => {
+    const col = slotIndex % columns;
+    const row = Math.floor(slotIndex / columns);
+    return new THREE.Vector3(
+      (col - (columns - 1) * 0.5) * LAYOUT.returnSlotSpacingX,
+      row * 0.03,
+      -row * LAYOUT.returnSlotSpacingZ
+    );
+  };
+
+  const getResultShelfOffset = (slotIndex) => {
+    let offset = slotIndex;
+    const rows = LAYOUT.resultShelfRowSlots;
+    const spacingX = LAYOUT.resultShelfSlotSpacingX;
+
+    for (let row = 0; row < rows.length; row += 1) {
+      const columns = rows[row];
+      if (offset < columns) {
+        const z = -(rows.length - 1 - row) * LAYOUT.returnSlotSpacingZ;
+        return new THREE.Vector3(
+          (offset - (columns - 1) * 0.5) * spacingX,
+          row * 0.03,
+          z
+        );
+      }
+      offset -= columns;
+    }
+
+    return new THREE.Vector3();
+  };
+
   if (source) {
-    const columns = sourceCount <= 3 ? sourceCount : 2;
-    const row = Math.floor(index / columns);
-    const col = index % columns;
-    const x = (col - (columns - 1) * 0.5) * 0.44;
-    const z = -row * 0.38;
-    return LAYOUT.returnOrigin.clone().add(new THREE.Vector3(x, row * 0.03, z));
+    const columns = sourceCount <= 4 ? sourceCount : 2;
+    return LAYOUT.returnOrigin.clone().add(getShelfGridOffset(index, columns));
   }
 
-  const row = Math.floor(index / 3);
-  const col = index % 3;
-  return LAYOUT.resultOrigin.clone().add(
-    new THREE.Vector3(col * 0.34, row * LAYOUT.mixSpawnLift, -col * 0.28 - row * 0.12)
-  );
+  return LAYOUT.resultReturnOrigin.clone().add(getResultShelfOffset(index));
 }
 
 describe('getBallSpawnPosition', () => {
@@ -44,38 +67,51 @@ describe('getBallSpawnPosition', () => {
       expect(pos0.x - LAYOUT.ballRadius).toBeGreaterThan(laneEdge + 0.15);
     });
 
-    it('handles 4 source balls with 2-column layout', () => {
+    it('handles 4 source balls in one long row', () => {
       const positions = [];
       for (let i = 0; i < 4; i++) {
         positions.push(getBallSpawnPosition(i, true, 4));
       }
-      // Row 0: indices 0,1 | Row 1: indices 2,3
-      expect(positions[0].z).toBeCloseTo(positions[1].z, 2);
-      expect(positions[2].z).toBeLessThan(positions[0].z);
+
+      positions.forEach((pos) => {
+        expect(pos.z).toBeCloseTo(LAYOUT.returnOrigin.z, 2);
+      });
+      expect(positions[0].x).toBeLessThan(positions[1].x);
+      expect(positions[1].x).toBeLessThan(positions[2].x);
+      expect(positions[2].x).toBeLessThan(positions[3].x);
     });
   });
 
   describe('result balls', () => {
-    it('returns positions near resultOrigin for result balls', () => {
+    it('returns positions near resultReturnOrigin for result balls', () => {
       const pos = getBallSpawnPosition(0, false);
-      expect(pos.x).toBeCloseTo(LAYOUT.resultOrigin.x, 2);
+      expect(pos.x).toBeCloseTo(LAYOUT.resultReturnOrigin.x - LAYOUT.resultShelfSlotSpacingX / 2, 2);
+      expect(pos.z).toBeCloseTo(LAYOUT.resultReturnOrigin.z - LAYOUT.returnSlotSpacingZ, 2);
     });
 
-    it('lays out result balls in a grid', () => {
+    it('lays out 2 inner slots and 4 outside slots', () => {
       const pos0 = getBallSpawnPosition(0, false);
       const pos1 = getBallSpawnPosition(1, false);
       const pos2 = getBallSpawnPosition(2, false);
+      const pos5 = getBallSpawnPosition(5, false);
 
       expect(pos1.x).toBeGreaterThan(pos0.x);
-      expect(pos2.x).toBeGreaterThan(pos1.x);
+      expect(pos2.z).toBeGreaterThan(pos0.z);
+      expect(pos5.z).toBeCloseTo(pos2.z, 2);
+      expect(pos5.x).toBeGreaterThan(pos2.x);
     });
 
-    it('wraps to next row after 3 columns', () => {
-      const pos3 = getBallSpawnPosition(3, false);
-      const pos0 = getBallSpawnPosition(0, false);
+    it('places the fifth and sixth balls on the outside row', () => {
+      const pos4 = getBallSpawnPosition(4, false);
+      const pos5 = getBallSpawnPosition(5, false);
 
-      // Row 1 should have higher Y than row 0
-      expect(pos3.y).toBeGreaterThan(pos0.y);
+      expect(pos4.z).toBeCloseTo(LAYOUT.resultReturnOrigin.z, 2);
+      expect(pos5.z).toBeCloseTo(LAYOUT.resultReturnOrigin.z, 2);
+    });
+
+    it('keeps inside result shelf row clear of the mix box', () => {
+      const pos0 = getBallSpawnPosition(0, false);
+      expect(pos0.z).toBeGreaterThan(LAYOUT.mixBoxCenter.z + 0.7);
     });
 
     it('keeps result balls clear of the lane boundary', () => {
@@ -116,6 +152,27 @@ describe('BallManager visuals', () => {
 
     manager.setSelectedBall(ball);
     expect(manager.hoverRing.visible).toBe(false);
+    manager.dispose();
+  });
+});
+
+describe('result shelf capacity', () => {
+  it('allows only six active mixed ball slots', () => {
+    const scene = new THREE.Scene();
+    const manager = new BallManager(scene, {});
+    const color = { id: 'mixed', label: 'Mixed', hex: 0xff8d00, tier: 'Secondary' };
+
+    for (let i = 0; i < 6; i++) {
+      const slot = manager.getAvailableResultShelfSlot();
+      expect(slot).toBe(i);
+      manager.createReturnBall({ ...color, id: `mixed-${i}` }, slot, {
+        source: false,
+        resultShelfSlot: slot,
+        resultShelfOrder: i
+      });
+    }
+
+    expect(manager.getAvailableResultShelfSlot()).toBeNull();
     manager.dispose();
   });
 });
@@ -166,6 +223,24 @@ describe('updateReturnSettle', () => {
     const xs = ready.map((b) => b.position.x).sort((a, b) => a - b);
     expect(xs[0]).toBeCloseTo(LAYOUT.returnOrigin.x - LAYOUT.returnSlotSpacingX / 2, 2);
     expect(xs[1]).toBeCloseTo(LAYOUT.returnOrigin.x + LAYOUT.returnSlotSpacingX / 2, 2);
+    manager.dispose();
+  });
+
+  it('pulls ready mixed balls toward the left result shelf', () => {
+    const scene = new THREE.Scene();
+    const manager = new BallManager(scene, {});
+    const ball = manager.createReturnBall(
+      { id: 'orange', label: 'Orange', hex: 0xff8d00, tier: 'Secondary' },
+      4,
+      { source: false, resultShelfSlot: 4, resultShelfOrder: 1 }
+    );
+
+    ball.position.set(0, 1, 0);
+    for (let i = 0; i < 200; i++) manager.updateReturnSettle(0.033);
+    const target = manager.getBallSpawnPosition(4, false);
+
+    expect(ball.position.x).toBeCloseTo(target.x, 2);
+    expect(ball.position.z).toBeCloseTo(target.z, 2);
     manager.dispose();
   });
 
