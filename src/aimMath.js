@@ -27,17 +27,46 @@ export function aimVelocity(directionRad, power) {
   );
 }
 
-export function predictParabola(directionRad, power) {
+export function predictParabola(directionRad, power, startPos) {
   const v = aimVelocity(directionRad, power);
-  const pos = LAYOUT.releasePoint.clone();
+  const pos = (startPos ? startPos.clone() : LAYOUT.releasePoint.clone());
+  // Side wall limit mirrors BallManager.updateBallPhysics so the preview bounce
+  // matches the real physics the ball will experience.
+  const sideLimit = LAYOUT.laneWidth * 0.5 - LAYOUT.ballRadius * 0.52;
+
+  // Flight time stays comparable to the old preview (~0.9s) but we integrate at
+  // a finer dt for an accurate bounce, then sample 18 evenly-spaced points.
+  const subSteps = 8;
+  const dt = AIM.trajectoryStep / subSteps;
+  const sampleEvery = subSteps;
+
   const pts = [];
-  for (let i = 0; i < AIM.trajectoryPoints; i += 1) {
-    const t = i * AIM.trajectoryStep;
-    pts.push({
-      x: pos.x + v.x * t,
-      y: Math.max(pos.y + v.y * t - 0.5 * GRAVITY * t * t, LAYOUT.ballRadius),
-      z: pos.z + v.z * t
-    });
+  pts.push({ x: pos.x, y: Math.max(pos.y, LAYOUT.ballRadius), z: pos.z });
+
+  const totalSteps = AIM.trajectoryPoints * subSteps;
+  for (let step = 1; step <= totalSteps && pts.length < AIM.trajectoryPoints; step += 1) {
+    v.y -= GRAVITY * dt;
+    pos.x += v.x * dt;
+    pos.y += v.y * dt;
+    pos.z += v.z * dt;
+
+    if (pos.y < LAYOUT.ballRadius) {
+      pos.y = LAYOUT.ballRadius;
+    }
+    if (Math.abs(pos.x) > sideLimit) {
+      pos.x = Math.sign(pos.x) * sideLimit;
+      v.x *= -0.72;
+      v.z *= 0.992;
+    }
+
+    if (step % sampleEvery === 0) {
+      pts.push({ x: pos.x, y: Math.max(pos.y, LAYOUT.ballRadius), z: pos.z });
+    }
+  }
+
+  // Guarantee exactly AIM.trajectoryPoints samples for the BufferAttribute fill.
+  while (pts.length < AIM.trajectoryPoints) {
+    pts.push({ x: pos.x, y: Math.max(pos.y, LAYOUT.ballRadius), z: pos.z });
   }
   return pts;
 }
