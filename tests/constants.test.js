@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { COLORS, MIX_RECIPES, LEVELS, TIERS, MODE, LAYOUT, AIM } from '../src/constants.js';
+import {
+  COLORS,
+  MIX_RECIPES,
+  LEVELS,
+  TIERS,
+  MODE,
+  LAYOUT,
+  AIM,
+  getLevelRuntimeConfig
+} from '../src/constants.js';
 
 describe('COLORS', () => {
   it('has 19 colors total', () => {
@@ -133,6 +142,12 @@ describe('LEVELS', () => {
       expect(typeof level.hardTime).toBe('number');
     });
   });
+
+  it('keeps base obstacles empty', () => {
+    LEVELS.forEach((level) => {
+      expect(level.obstacles).toEqual([]);
+    });
+  });
 });
 
 describe('MODE', () => {
@@ -158,6 +173,127 @@ describe('LAYOUT', () => {
     expect(LAYOUT.resultShelfRowSlots).toEqual([2, 4]);
     expect(LAYOUT.resultShelfRowSlots.reduce((total, slots) => total + slots, 0)).toBe(6);
     expect(LAYOUT.resultShelfSlotSpacingX).toBeCloseTo(0.36, 5);
+  });
+});
+
+describe('getLevelRuntimeConfig', () => {
+  it('returns a fresh easy runtime without hard overlay for every level', () => {
+    LEVELS.forEach((level) => {
+      const runtime = getLevelRuntimeConfig(level, MODE.EASY);
+
+      expect(runtime).not.toBe(level);
+      expect(runtime.hard).toBeUndefined();
+      expect(runtime.targetLayout).toBe('fixed');
+      expect(runtime.obstacles).toEqual([]);
+    });
+  });
+
+  it('returns the exact hard level 1 overlay', () => {
+    const runtime = getLevelRuntimeConfig(LEVELS[0], MODE.HARD);
+
+    expect(runtime.targetLayout).toBe('fixed');
+    expect(runtime.obstacles).toEqual([
+      { type: 'peg', x: -0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+      { type: 'peg', x: 0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+      { type: 'peg', x: 0, z: -2.2, radius: 0.13, bounce: 0.76 },
+      { type: 'peg', x: -0.72, z: -3.15, radius: 0.11, bounce: 0.74 },
+      { type: 'peg', x: 0.72, z: -3.15, radius: 0.11, bounce: 0.74 }
+    ]);
+  });
+
+  it('returns the exact hard level 2 and 3 overlays', () => {
+    const level2 = getLevelRuntimeConfig(LEVELS[1], MODE.HARD);
+    const level3 = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
+
+    expect(level2.targetLayout).toBe('roulette');
+    expect(level2.rouletteSpeed).toBeCloseTo(0.38, 5);
+    expect(level2.rouletteCenterY).toBeCloseTo(0.74, 5);
+    expect(level2.rouletteRadiusX).toBeCloseTo(0.82, 5);
+    expect(level2.rouletteRadiusY).toBeCloseTo(0.5, 5);
+    expect(level2.obstacles).toEqual([
+      { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+      { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+      { type: 'bumper', x: 0, z: -2.0, radius: 0.16, bounce: 0.9 },
+      { type: 'peg', x: -0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
+      { type: 'peg', x: 0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
+      { type: 'gate', x: -0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
+      { type: 'gate', x: 0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
+      { type: 'peg', x: 0, z: -5.1, radius: 0.13, bounce: 0.76 },
+      { type: 'bumper', x: 0.58, z: -5.8, radius: 0.16, bounce: 0.9 }
+    ]);
+
+    expect(level3.targetLayout).toBe('roulette');
+    expect(level3.targetRadius).toBeCloseTo(0.17, 5);
+    expect(level3.rouletteSpeed).toBeCloseTo(0.62, 5);
+    expect(level3.rouletteCenterY).toBeCloseTo(1.15, 5);
+    expect(level3.rouletteRadiusX).toBeCloseTo(1.12, 5);
+    expect(level3.rouletteRadiusY).toBeCloseTo(0.98, 5);
+    expect(level3.obstacles).toEqual([
+      { type: 'peg', x: -0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
+      { type: 'peg', x: 0, z: -1.3, radius: 0.14, bounce: 0.77 },
+      { type: 'peg', x: 0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
+      { type: 'bumper', x: -0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
+      { type: 'bumper', x: 0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
+      { type: 'peg', x: 0, z: -3.05, radius: 0.12, bounce: 0.76 },
+      { type: 'gate', x: -0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
+      { type: 'gate', x: 0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
+      { type: 'peg', x: -0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
+      { type: 'peg', x: 0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
+      { type: 'bumper', x: 0, z: -5.3, radius: 0.18, bounce: 0.94 },
+      { type: 'gate', x: -0.35, z: -6.05, radius: 0.12, bounce: 0.8 },
+      { type: 'gate', x: 0.35, z: -6.05, radius: 0.12, bounce: 0.8 }
+    ]);
+  });
+
+  it('keeps runtime obstacles and color id arrays isolated from LEVELS', () => {
+    const runtime = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
+    runtime.obstacles[0].x = 999;
+    runtime.targetColorIds.push('bogus');
+
+    const fresh = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
+
+    expect(fresh.obstacles[0].x).toBe(-0.78);
+    expect(fresh.targetColorIds).not.toContain('bogus');
+    expect(LEVELS[2].targetColorIds).not.toContain('bogus');
+    expect(LEVELS[2].obstacles).toEqual([]);
+  });
+
+  it('keeps every hard obstacle inside the lane and uses valid types', () => {
+    const hardLevels = LEVELS.map((level) => getLevelRuntimeConfig(level, MODE.HARD));
+
+    hardLevels.forEach((runtime, index) => {
+      runtime.obstacles.forEach((obstacle) => {
+        expect(Math.abs(obstacle.x) + obstacle.radius + LAYOUT.ballRadius).toBeLessThanOrEqual(
+          LAYOUT.laneWidth / 2
+        );
+        expect(obstacle.z).toBeLessThan(LAYOUT.releasePoint.z - 0.75);
+        expect(obstacle.z).toBeGreaterThan(LAYOUT.targetZ + 0.6);
+        expect(obstacle.radius).toBeGreaterThan(0);
+        expect(obstacle.bounce).toBeGreaterThanOrEqual(0.72);
+        expect(obstacle.bounce).toBeLessThanOrEqual(0.95);
+        expect(['peg', 'bumper', 'gate']).toContain(obstacle.type);
+      });
+
+      const types = new Set(runtime.obstacles.map((obstacle) => obstacle.type));
+      if (index === 0) {
+        expect(types).toEqual(new Set(['peg']));
+      } else {
+        expect(types.has('peg')).toBe(true);
+        expect(types.has('bumper')).toBe(true);
+        expect(types.has('gate')).toBe(true);
+      }
+    });
+  });
+
+  it('uses more hard obstacles in higher levels and raises roulette speed', () => {
+    const level1 = getLevelRuntimeConfig(LEVELS[0], MODE.HARD);
+    const level2 = getLevelRuntimeConfig(LEVELS[1], MODE.HARD);
+    const level3 = getLevelRuntimeConfig(LEVELS[2], MODE.HARD);
+
+    expect(level1.obstacles.length).toBeLessThan(level2.obstacles.length);
+    expect(level2.obstacles.length).toBeLessThan(level3.obstacles.length);
+    expect(level2.rouletteSpeed).toBeGreaterThan(0);
+    expect(level3.rouletteSpeed).toBeGreaterThan(level2.rouletteSpeed);
   });
 });
 

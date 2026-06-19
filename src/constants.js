@@ -57,6 +57,16 @@ export const LEVELS = [
     targetRadius: 0.34,
     bumperHeight: 0.36,
     targetLayout: 'fixed',
+    hard: {
+      targetLayout: 'fixed',
+      obstacles: [
+        { type: 'peg', x: -0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0, z: -2.2, radius: 0.13, bounce: 0.76 },
+        { type: 'peg', x: -0.72, z: -3.15, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0.72, z: -3.15, radius: 0.11, bounce: 0.74 }
+      ]
+    },
     obstacles: []
   },
   {
@@ -70,6 +80,24 @@ export const LEVELS = [
     mixing: true,
     sourceTier: TIERS.PRIMARY,
     targetColorIds: ['red', 'yellow', 'blue', 'orange', 'green', 'purple'],
+    hard: {
+      targetLayout: 'roulette',
+      rouletteSpeed: 0.38,
+      rouletteCenterY: 0.74,
+      rouletteRadiusX: 0.82,
+      rouletteRadiusY: 0.5,
+      obstacles: [
+        { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+        { type: 'bumper', x: 0, z: -2.0, radius: 0.16, bounce: 0.9 },
+        { type: 'peg', x: -0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
+        { type: 'peg', x: 0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
+        { type: 'gate', x: -0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
+        { type: 'gate', x: 0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
+        { type: 'peg', x: 0, z: -5.1, radius: 0.13, bounce: 0.76 },
+        { type: 'bumper', x: 0.58, z: -5.8, radius: 0.16, bounce: 0.9 }
+      ]
+    },
     obstacles: []
   },
   {
@@ -89,6 +117,29 @@ export const LEVELS = [
       'red-tint', 'yellow-tint', 'blue-tint',
       'orange-tint', 'green-tint', 'purple-tint'
     ],
+    hard: {
+      targetLayout: 'roulette',
+      targetRadius: 0.17,
+      rouletteSpeed: 0.62,
+      rouletteCenterY: 1.15,
+      rouletteRadiusX: 1.12,
+      rouletteRadiusY: 0.98,
+      obstacles: [
+        { type: 'peg', x: -0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
+        { type: 'peg', x: 0, z: -1.3, radius: 0.14, bounce: 0.77 },
+        { type: 'peg', x: 0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
+        { type: 'bumper', x: -0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
+        { type: 'bumper', x: 0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
+        { type: 'peg', x: 0, z: -3.05, radius: 0.12, bounce: 0.76 },
+        { type: 'gate', x: -0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
+        { type: 'gate', x: 0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
+        { type: 'peg', x: -0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
+        { type: 'peg', x: 0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
+        { type: 'bumper', x: 0, z: -5.3, radius: 0.18, bounce: 0.94 },
+        { type: 'gate', x: -0.35, z: -6.05, radius: 0.12, bounce: 0.8 },
+        { type: 'gate', x: 0.35, z: -6.05, radius: 0.12, bounce: 0.8 }
+      ]
+    },
     obstacles: []
   }
 ];
@@ -97,6 +148,17 @@ export const MODE = {
   EASY: 'Easy',
   HARD: 'Hard'
 };
+
+export function getLevelRuntimeConfig(level, mode) {
+  const { hard, ...base } = level;
+  const overlay = mode === MODE.HARD ? hard || {} : {};
+  const runtime = { ...base, ...overlay };
+  runtime.obstacles = (runtime.obstacles || []).map((obstacle) => ({ ...obstacle }));
+  ['targetColorIds', 'sourceColorIds', 'scoringColorIds'].forEach((field) => {
+    if (runtime[field]) runtime[field] = [...runtime[field]];
+  });
+  return runtime;
+}
 
 export const LAYOUT = {
   floorY: 0,
