@@ -9,6 +9,7 @@ import { MixSystem } from './MixSystem.js';
 import { InputManager } from './InputManager.js';
 import { ScoreManager } from './ScoreManager.js';
 import { HUD } from './HUD.js';
+import { createObstacleMesh } from './ObstacleFactory.js';
 
 export class VRColorBowling {
   constructor() {
@@ -225,17 +226,7 @@ export class VRColorBowling {
 
   buildObstacles(cfg) {
     cfg.obstacles.forEach((item) => {
-      const obstacle = new THREE.Mesh(
-        new THREE.CylinderGeometry(item.radius, item.radius, 0.68, 28),
-        new THREE.MeshStandardMaterial({
-          color: 0x232936,
-          roughness: 0.45,
-          metalness: 0.35,
-          emissive: 0x25104a
-        })
-      );
-      obstacle.position.set(item.x, LAYOUT.floorY + 0.34, item.z);
-      obstacle.userData.radius = item.radius;
+      const obstacle = createObstacleMesh(item);
       this.scene.add(obstacle);
       this.obstacleObjects.push(obstacle);
     });
