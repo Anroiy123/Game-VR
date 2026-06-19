@@ -109,7 +109,9 @@ export const LAYOUT = {
   startLineZ: 0.68,
   startLineDepth: 0.045,
   releasePoint: new THREE.Vector3(0, 0.2, 0.68),
-  returnOrigin: new THREE.Vector3(2.38, 0.33, 0.78),
+  returnOrigin: new THREE.Vector3(2.38, 0.33, 1.12),
+  returnSlotSpacingX: 0.44,
+  returnSettleSpeed: 6.0,
   resultOrigin: new THREE.Vector3(-2.5, 0.35, -0.1),
   mixBoxCenter: new THREE.Vector3(-2.3, 0.22, 0.72),
   mixSlotPositions: [

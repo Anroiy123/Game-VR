@@ -167,3 +167,14 @@ describe('AIM constants', () => {
     expect(AIM.trajectoryPoints).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('LAYOUT ball return rack', () => {
+  it('moves the rack clear of the pink foul line', () => {
+    expect(LAYOUT.returnOrigin.z).toBeGreaterThan(LAYOUT.startLineZ + 0.3);
+  });
+
+  it('exposes rack slot spacing and settle speed', () => {
+    expect(LAYOUT.returnSlotSpacingX).toBeCloseTo(0.44, 5);
+    expect(LAYOUT.returnSettleSpeed).toBeGreaterThan(0);
+  });
+});
