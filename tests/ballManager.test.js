@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { LAYOUT } from '../src/constants.js';
 import { BallManager } from '../src/BallManager.js';
+import { createObstacleMesh } from '../src/ObstacleFactory.js';
 
 // Test pure ball position logic (same as BallManager.getBallSpawnPosition)
 function getBallSpawnPosition(index, source = false, sourceCount = 3) {
@@ -303,6 +304,70 @@ describe('handleObstacleCollisions', () => {
     manager.handleObstacleCollisions(ball);
 
     expect(ball.userData.velocity.x).toBeCloseTo(7.8, 5);
+    manager.dispose();
+  });
+});
+
+describe('triangle kicker collisions', () => {
+  function makeHarness(kick = 2.4, bounce = 1.3) {
+    const obstacle = createObstacleMesh({
+      type: 'kicker',
+      x: 0,
+      z: 0,
+      radius: 0.5,
+      angle: 0,
+      bounce,
+      kick
+    });
+    const game = {
+      obstacleObjects: [obstacle],
+      audio: { bumper: vi.fn() },
+      particles: { spawnSpark: vi.fn() }
+    };
+    return { manager: new BallManager(new THREE.Scene(), game), game, obstacle };
+  }
+
+  function makeBall(x, speed = -10) {
+    const ball = new THREE.Object3D();
+    ball.position.set(x, LAYOUT.ballRadius, 0.52);
+    ball.userData = { cooldown: 0, velocity: new THREE.Vector3(0, 0, speed) };
+    return ball;
+  }
+
+  it('applies a stronger reflected velocity and kicker lift', () => {
+    const { manager, game } = makeHarness();
+    const ball = makeBall(0.08);
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeGreaterThan(10);
+    expect(ball.userData.velocity.y).toBeCloseTo(0.75, 5);
+    expect(ball.userData.cooldown).toBeCloseTo(0.1, 5);
+    expect(game.audio.bumper).toHaveBeenCalledOnce();
+    manager.dispose();
+  });
+
+  it('changes lateral direction from the impact offset', () => {
+    const left = makeHarness();
+    const right = makeHarness();
+    const leftBall = makeBall(-0.12);
+    const rightBall = makeBall(0.12);
+
+    left.manager.handleObstacleCollisions(leftBall);
+    right.manager.handleObstacleCollisions(rightBall);
+
+    expect(Math.sign(leftBall.userData.velocity.x)).toBe(-Math.sign(rightBall.userData.velocity.x));
+    left.manager.dispose();
+    right.manager.dispose();
+  });
+
+  it('caps horizontal speed at 18', () => {
+    const { manager } = makeHarness(8, 2);
+    const ball = makeBall(0.1, -20);
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeLessThanOrEqual(18.00001);
     manager.dispose();
   });
 });

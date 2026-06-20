@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COLORS, LEVELS, LAYOUT } from './constants.js';
+import { resolveTriangleCollision } from './triangleCollision.js';
 
 export class BallManager {
   static computeRackRestX(slotIndex, readyCount) {
@@ -240,6 +241,11 @@ export class BallManager {
 
   handleObstacleCollisions(ball) {
     this.game.obstacleObjects.forEach((obstacle) => {
+      if (obstacle.userData.obstacleType === 'kicker') {
+        this.handleKickerCollision(ball, obstacle);
+        return;
+      }
+
       const dx = ball.position.x - obstacle.position.x;
       const dz = ball.position.z - obstacle.position.z;
       const minDist = obstacle.userData.radius + LAYOUT.ballRadius;
@@ -393,6 +399,35 @@ export class BallManager {
       const deltaX = ball.position.x - prevX;
       ball.rotation.z -= deltaX / LAYOUT.ballRadius;
     });
+  }
+
+  handleKickerCollision(ball, obstacle) {
+    if (ball.userData.cooldown > 0) return;
+
+    const hit = resolveTriangleCollision(ball.position, LAYOUT.ballRadius, obstacle);
+    if (!hit) return;
+
+    const velocity = ball.userData.velocity;
+    const bounce = obstacle.userData.bounce ?? 1.2;
+    const kick = obstacle.userData.kick ?? 1.8;
+    const reflected = velocity.clone().reflect(hit.normal).multiplyScalar(bounce);
+    reflected.addScaledVector(hit.tangent, hit.hitOffset * kick);
+
+    const horizontalSpeed = Math.hypot(reflected.x, reflected.z);
+    if (horizontalSpeed > 18) {
+      const scale = 18 / horizontalSpeed;
+      reflected.x *= scale;
+      reflected.z *= scale;
+    }
+
+    velocity.x = reflected.x;
+    velocity.z = reflected.z;
+    velocity.y = Math.max(velocity.y, 0.75);
+    ball.position.x = hit.resolvedPosition.x;
+    ball.position.z = hit.resolvedPosition.z;
+    ball.userData.cooldown = 0.1;
+    this.game.audio.bumper();
+    this.game.particles.spawnSpark(ball.position, 0x31d8ff, 22, 0.36);
   }
 
   clear() {
