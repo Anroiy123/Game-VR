@@ -207,9 +207,9 @@ describe('getLevelRuntimeConfig', () => {
 
     expect(level2.targetLayout).toBe('roulette');
     expect(level2.rouletteSpeed).toBeCloseTo(0.38, 5);
-    expect(level2.rouletteCenterY).toBeCloseTo(0.74, 5);
-    expect(level2.rouletteRadiusX).toBeCloseTo(0.82, 5);
-    expect(level2.rouletteRadiusY).toBeCloseTo(0.5, 5);
+    expect(level2.rouletteCenterY).toBeCloseTo(0.95, 5);
+    expect(level2.rouletteRadiusX).toBeCloseTo(0.68, 5);
+    expect(level2.rouletteRadiusY).toBeCloseTo(0.68, 5);
     expect(level2.obstacles).toEqual([
       { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
       { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
@@ -225,9 +225,9 @@ describe('getLevelRuntimeConfig', () => {
     expect(level3.targetLayout).toBe('roulette');
     expect(level3.targetRadius).toBeCloseTo(0.17, 5);
     expect(level3.rouletteSpeed).toBeCloseTo(0.62, 5);
-    expect(level3.rouletteCenterY).toBeCloseTo(1.15, 5);
-    expect(level3.rouletteRadiusX).toBeCloseTo(1.12, 5);
-    expect(level3.rouletteRadiusY).toBeCloseTo(0.98, 5);
+    expect(level3.rouletteCenterY).toBeCloseTo(1.2, 5);
+    expect(level3.rouletteRadiusX).toBeCloseTo(1.0, 5);
+    expect(level3.rouletteRadiusY).toBeCloseTo(1.0, 5);
     expect(level3.obstacles).toEqual([
       { type: 'peg', x: -0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
       { type: 'peg', x: 0, z: -1.3, radius: 0.14, bounce: 0.77 },

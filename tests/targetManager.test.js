@@ -168,7 +168,7 @@ describe('roulette runtime layout', () => {
     }
   });
 
-  it('Hard Level 3 fits 18 targets around the configured ellipse with no adjacent overlaps', () => {
+  it('Hard Level 3 fits 18 targets around the configured circle with no adjacent overlaps', () => {
     const { manager, cfg } = buildManager(2);
 
     try {
@@ -187,6 +187,32 @@ describe('roulette runtime layout', () => {
     } finally {
       manager.dispose();
     }
+  });
+
+  it('keeps roulette targets on a circular orbit above the lane at every rotation angle', () => {
+    [1, 2].forEach((levelIndex) => {
+      const { manager, cfg } = buildManager(levelIndex);
+
+      try {
+        const orbitRadii = manager.targets.map((target) => Math.hypot(target.position.x, target.position.y));
+        orbitRadii.forEach((radius) => {
+          expect(radius).toBeCloseTo(orbitRadii[0], 5);
+        });
+
+        for (let step = 0; step < 16; step += 1) {
+          manager.rouletteGroup.rotation.z = (step / 16) * Math.PI * 2;
+          manager.rouletteGroup.updateMatrixWorld(true);
+
+          manager.targets.forEach((target) => {
+            const center = new THREE.Vector3();
+            target.getWorldPosition(center);
+            expect(center.y - cfg.targetRadius).toBeGreaterThanOrEqual(LAYOUT.floorY);
+          });
+        }
+      } finally {
+        manager.dispose();
+      }
+    });
   });
 
   it('animateTargets rotates rouletteGroup by runtime rouletteSpeed', () => {

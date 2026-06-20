@@ -83,9 +83,9 @@ export const LEVELS = [
     hard: {
       targetLayout: 'roulette',
       rouletteSpeed: 0.38,
-      rouletteCenterY: 0.74,
-      rouletteRadiusX: 0.82,
-      rouletteRadiusY: 0.5,
+      rouletteCenterY: 0.95,
+      rouletteRadiusX: 0.68,
+      rouletteRadiusY: 0.68,
       obstacles: [
         { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
         { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
@@ -121,9 +121,9 @@ export const LEVELS = [
       targetLayout: 'roulette',
       targetRadius: 0.17,
       rouletteSpeed: 0.62,
-      rouletteCenterY: 1.15,
-      rouletteRadiusX: 1.12,
-      rouletteRadiusY: 0.98,
+      rouletteCenterY: 1.2,
+      rouletteRadiusX: 1.0,
+      rouletteRadiusY: 1.0,
       obstacles: [
         { type: 'peg', x: -0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
         { type: 'peg', x: 0, z: -1.3, radius: 0.14, bounce: 0.77 },
