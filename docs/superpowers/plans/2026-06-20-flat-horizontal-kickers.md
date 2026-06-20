@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Biến kicker thành nêm dài, dẹt và bố trí thành hai cặp trên–dưới gần nằm ngang.
+**Goal:** Biến kicker thành nêm dài, dẹt và bố trí thành đúng hai chiếc trên–dưới gần nằm ngang.
 
-**Architecture:** `ObstacleFactory` dựng visual từ `length/width/height`; `triangleCollision` tạo cùng ba đỉnh từ metadata đó. `constants` cung cấp hai hàng kicker đối xứng, còn physics bounce/animation hiện tại không đổi.
+**Architecture:** `ObstacleFactory` dựng visual từ `length/width/height`; `triangleCollision` tạo cùng ba đỉnh từ metadata đó. `constants` cung cấp một kicker hàng trên và một kicker hàng dưới hướng ngược nhau, còn physics bounce/animation hiện tại không đổi.
 
 **Tech Stack:** JavaScript ES modules, Three.js, Vitest, Vite.
 
@@ -58,15 +58,15 @@ Expected: PASS.
 
 - [ ] **Step 1: Viết test thất bại**
 
-Với mỗi hard level có kicker, nhóm theo `z` và xác nhận có đúng hai hàng; mỗi
-hàng có hai kicker tại `x < 0` và `x > 0`, góc trái gần `Math.PI / 2`, góc phải
-gần `-Math.PI / 2`.
+Với mỗi hard level có kicker, xác nhận có đúng hai kicker ở hai hàng `z` khác
+nhau. Kicker trên có `x < 0`, góc `Math.PI / 2`; kicker dưới có `x > 0`, góc
+`-Math.PI / 2`.
 
 - [ ] **Step 2: Chạy test RED**
 
 Run: `npm test -- --run tests/constants.test.js`
 
-Expected: FAIL vì Level 3/4 mới có một hàng và các góc vẫn chéo.
+Expected: FAIL vì góc hiện tại vẫn chéo và Level 5 có bốn kicker.
 
 - [ ] **Step 3: Cập nhật config**
 
@@ -77,8 +77,8 @@ length: 0.52,
 width: 0.16
 ```
 
-Đặt hai hàng ở khoảng `z = -3.85` và `z = -5.75`, với cặp trái/phải tại
-`x = -0.42/0.42`, góc `Math.PI / 2` và `-Math.PI / 2`.
+Đặt kicker trên tại khoảng `x = -0.22, z = -3.85, angle = Math.PI / 2`;
+kicker dưới tại `x = 0.22, z = -5.65, angle = -Math.PI / 2`.
 
 - [ ] **Step 4: Chạy test GREEN**
 

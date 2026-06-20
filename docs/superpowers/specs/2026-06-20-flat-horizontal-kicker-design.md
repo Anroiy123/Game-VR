@@ -5,8 +5,8 @@ Ngày: 2026-06-20
 ## Mục tiêu
 
 Đổi kicker tam giác đều hiện tại thành nêm dài và dẹt giống ảnh tham chiếu.
-Kicker được đặt thành hai hàng trên–dưới; mỗi hàng gồm cặp trái/phải gần nằm
-ngang, đầu nhọn quay vào giữa lane.
+Mỗi level dùng đúng hai kicker: một cái ở hàng trên và một cái ở hàng dưới,
+đều gần nằm ngang và quay đầu nhọn vào vùng giữa lane.
 
 ## Hình học
 
@@ -19,11 +19,10 @@ ngang, đầu nhọn quay vào giữa lane.
 
 ## Bố trí
 
-- Các cặp kicker được đặt ở hai giá trị `z` khác nhau để tạo hàng trên và hàng
-  dưới.
-- Kicker trái quay gần `+90°`, kicker phải gần `-90°`; hai đầu nhọn hướng vào
-  tâm lane.
-- Level có một cặp kicker sẽ được bổ sung thành hai cặp để thống nhất bố cục.
+- Hai kicker được đặt ở hai giá trị `z` khác nhau để tạo hàng trên và hàng dưới.
+- Kicker trên lệch trái nhẹ và quay `+90°`; kicker dưới lệch phải nhẹ và quay
+  `-90°`. Hai đầu nhọn hướng vào vùng giữa lane.
+- Các level đang có bốn kicker sẽ giảm còn hai để thống nhất bố cục.
 - Bounce, kick và animation lò xo hiện tại được giữ nguyên.
 
 ## Kiểm thử
@@ -32,5 +31,5 @@ ngang, đầu nhọn quay vào giữa lane.
   không quá `0.06`.
 - Collider trả về đúng ba đỉnh theo `length/width` và vẫn phát hiện swept
   collision.
-- Mỗi level có kicker phải có đúng hai hàng, mỗi hàng một cặp trái/phải.
+- Mỗi level có kicker phải có đúng hai hàng, mỗi hàng đúng một kicker.
 - Toàn bộ unit test và production build phải thành công.
