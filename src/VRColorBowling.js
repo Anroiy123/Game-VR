@@ -418,7 +418,7 @@ export class VRColorBowling {
   animate() {
     const dt = Math.min(this.clock.getDelta(), 0.033);
 
-    this.input.update(dt);
+    this.input.update();
     this.targets.animateTargets(dt);
     updateObstacleAnimations(this.obstacleObjects, dt);
     this.balls.balls.forEach((ball) => this.balls.updateBallPhysics(ball, dt));

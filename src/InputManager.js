@@ -13,9 +13,6 @@ export class InputManager {
     this.controllers = [];
     this.drag = null;
     this.placing = null;
-    this.spaceChargeRatio = 0;
-    this.spaceChargeDir = 1; // 1 for increasing, -1 for decreasing
-    this.spaceCharging = false;
     this.targetInfoTextures = new Map();
     this.targetTooltip = {
       root: document.getElementById('targetTooltip'),
@@ -41,26 +38,8 @@ export class InputManager {
     this.renderer.domElement.addEventListener('pointerleave', () => this.onDesktopPointerLeave());
     window.addEventListener('pointerup', (event) => this.onDesktopPointerUp(event));
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Space') {
-        if (this.drag && this.drag.directionLocked && !this.spaceCharging) {
-          this.spaceCharging = true;
-          this.spaceChargeRatio = 0;
-          this.spaceChargeDir = 1;
-        }
-        event.preventDefault(); // Ngăn chặn màn hình trượt xuống
-      }
       if (event.key.toLowerCase() === 'f') this.focusDesktopView();
       if (event.key === 'Escape') this.cancelDrag();
-    });
-    window.addEventListener('keyup', (event) => {
-      if (event.code === 'Space') {
-        if (this.spaceCharging) {
-          this.spaceCharging = false;
-          if (this.drag && this.drag.directionLocked) {
-             this.finishAim();
-          }
-        }
-      }
     });
   }
 
@@ -415,7 +394,6 @@ export class InputManager {
       this.drag.startX = event.clientX;
       this.drag.startY = event.clientY;
       this.drag.aiming = true;
-      this.drag.directionLocked = false;
       this.resetAimPreview();
       this.orbit.enabled = false;
       this.game.aimLine.visible = true;
@@ -472,18 +450,11 @@ export class InputManager {
 
     if (this.drag && this.drag.aiming) {
       this.game.balls.setHoveredBall(null);
-      if (!this.drag.directionLocked) {
-        this.drag.dx = this.drag.startX - event.clientX;
-      }
-      // Render the trajectory at MAX power so it stays fixed and shows the full path
-      const previewAim = computeAim(this.drag.dx || 0, 1);
-      this.renderAimTrajectory(previewAim);
-      
-      // Update actual aim for shooting using current spaceChargeRatio
-      this._lastAim = computeAim(this.drag.dx || 0, this.spaceChargeRatio);
-      
-      // Reset HUD power to 0 if not charging
-      this.game.hud.setAimPower(this.spaceChargeRatio, powerColor(0));
+      const dx = this.drag.startX - event.clientX;
+      const dy = event.clientY - this.drag.startY;
+      const aim = computeAim(dx, dy);
+      this._lastAim = aim;
+      this.renderAimTrajectory(aim);
       return;
     }
 
@@ -510,7 +481,7 @@ export class InputManager {
     line.material.dashSize = 0.2 + ratio * 0.4;
     line.material.gapSize = 0.4 - ratio * 0.3;
     
-    this.game.hud.setAimPower(aim.powerRatio, color);
+    this.game.hud.setAimPower(aim.dragLen / AIM.pixelsForMaxPower, color);
 
     if (this.game.aimArrow) {
       this.game.aimArrow.visible = aim.valid;
@@ -549,10 +520,7 @@ export class InputManager {
     }
 
     if (this.drag && this.drag.aiming) {
-      this.drag.directionLocked = true;
-      this.game.hud.updateHud('Đã khóa hướng. Nhấn giữ phím Space để căn lực và thả ra để bắn.',
-        this.game.currentLevelIndex, this.game.mode, this.game.score.score,
-        this.game.score.correctHits, this.game.remainingTime);
+      this.finishAim();
     }
   }
 
@@ -696,29 +664,10 @@ export class InputManager {
     });
   }
 
-  update(dt = 0.016) {
+  update() {
     if (this.orbit && !this.renderer.xr.isPresenting) {
       this.orbit.update();
     }
-    
-    if (this.spaceCharging && this.drag && this.drag.directionLocked) {
-      const chargeSpeed = 1.0; // Mất 1 giây để đầy lực
-      this.spaceChargeRatio += this.spaceChargeDir * chargeSpeed * dt;
-      if (this.spaceChargeRatio >= 1) {
-        this.spaceChargeRatio = 1;
-        this.spaceChargeDir = -1;
-      } else if (this.spaceChargeRatio <= 0) {
-        this.spaceChargeRatio = 0;
-        this.spaceChargeDir = 1;
-      }
-      
-      const aim = computeAim(this.drag.dx || 0, this.spaceChargeRatio);
-      this._lastAim = aim;
-      
-      const ratio = (aim.power - AIM.minPower) / (AIM.maxPower - AIM.minPower);
-      this.game.hud.setAimPower(this.spaceChargeRatio, powerColor(ratio));
-    }
-    
     this.updateControllers();
     this.game.balls.updateHoverRing();
   }

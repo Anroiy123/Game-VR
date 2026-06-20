@@ -3,17 +3,25 @@ import { AIM, LAYOUT } from './constants.js';
 
 const GRAVITY = 5.8;
 
-export function computeAim(dx, powerRatio = 0) {
+export function computeAim(dx, dy) {
+  const pullLen = Math.abs(dy);
+  const valid = pullLen >= AIM.minDragPx;
+
   const maxRad = (AIM.maxDirDeg * Math.PI) / 180;
   const dirRatio = THREE.MathUtils.clamp(dx / AIM.pixelsForMaxPower, -1, 1);
   // Pulling right (dx > 0) -> ball goes left: invert sign for slingshot feel.
   const directionRad = -dirRatio * maxRad;
 
-  const activePowerRatio = THREE.MathUtils.clamp(powerRatio, 0, 1);
+  const rawPowerRatio = THREE.MathUtils.clamp(pullLen / AIM.pixelsForMaxPower, 0, 1);
+  const activePowerRatio = THREE.MathUtils.clamp(
+    (rawPowerRatio - AIM.minDragRatio) / (1 - AIM.minDragRatio),
+    0,
+    1
+  );
   const curvedPowerRatio = Math.pow(activePowerRatio, AIM.powerExponent);
   const power = AIM.minPower + (AIM.maxPower - AIM.minPower) * curvedPowerRatio;
 
-  return { directionRad, power, powerRatio: curvedPowerRatio, valid: true };
+  return { directionRad, power, powerRatio: curvedPowerRatio, dragLen: pullLen, valid };
 }
 
 export function aimVelocity(directionRad, power) {
