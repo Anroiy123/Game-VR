@@ -31,11 +31,25 @@ describe('createObstacleMesh', () => {
     expect(bumper.userData.obstacleType).toBe('bumper');
   });
 
-  it('gives gates a distinct material color from pegs', () => {
-    const peg = createObstacleMesh({ type: 'peg', x: 0, z: 0, radius: 0.12, bounce: 0.75 });
-    const gate = createObstacleMesh({ type: 'gate', x: 0, z: 0, radius: 0.12, bounce: 0.75 });
+  it('creates a rotated triangular kicker with physics metadata', () => {
+    const kicker = createObstacleMesh({
+      type: 'kicker',
+      x: 0,
+      z: -3,
+      radius: 0.18,
+      angle: Math.PI / 6,
+      bounce: 1.22,
+      kick: 1.8
+    });
 
-    expect(gate.material.color.getHex()).not.toBe(peg.material.color.getHex());
-    expect(gate.userData.obstacleType).toBe('gate');
+    expect(kicker.geometry.parameters.radialSegments).toBe(3);
+    expect(kicker.rotation.y).toBeCloseTo(Math.PI / 6, 5);
+    expect(kicker.userData).toMatchObject({
+      obstacleType: 'kicker',
+      radius: 0.18,
+      angle: Math.PI / 6,
+      bounce: 1.22,
+      kick: 1.8
+    });
   });
 });

@@ -92,8 +92,8 @@ export const LEVELS = [
         { type: 'bumper', x: 0, z: -2.0, radius: 0.16, bounce: 0.9 },
         { type: 'peg', x: -0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
         { type: 'peg', x: 0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
-        { type: 'gate', x: -0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
-        { type: 'gate', x: 0.32, z: -4.05, radius: 0.12, bounce: 0.78 },
+        { type: 'kicker', x: -0.38, z: -4.05, radius: 0.18, angle: Math.PI / 6, bounce: 1.22, kick: 1.8 },
+        { type: 'kicker', x: 0.38, z: -4.05, radius: 0.18, angle: -Math.PI / 6, bounce: 1.22, kick: 1.8 },
         { type: 'peg', x: 0, z: -5.1, radius: 0.13, bounce: 0.76 },
         { type: 'bumper', x: 0.58, z: -5.8, radius: 0.16, bounce: 0.9 }
       ]
@@ -131,13 +131,13 @@ export const LEVELS = [
         { type: 'bumper', x: -0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
         { type: 'bumper', x: 0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
         { type: 'peg', x: 0, z: -3.05, radius: 0.12, bounce: 0.76 },
-        { type: 'gate', x: -0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
-        { type: 'gate', x: 0.34, z: -3.85, radius: 0.13, bounce: 0.8 },
+        { type: 'kicker', x: -0.4, z: -3.85, radius: 0.18, angle: Math.PI / 6, bounce: 1.28, kick: 2.2 },
+        { type: 'kicker', x: 0.4, z: -3.85, radius: 0.18, angle: -Math.PI / 6, bounce: 1.28, kick: 2.2 },
         { type: 'peg', x: -0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
         { type: 'peg', x: 0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
         { type: 'bumper', x: 0, z: -5.3, radius: 0.18, bounce: 0.94 },
-        { type: 'gate', x: -0.35, z: -6.05, radius: 0.12, bounce: 0.8 },
-        { type: 'gate', x: 0.35, z: -6.05, radius: 0.12, bounce: 0.8 }
+        { type: 'kicker', x: -0.42, z: -6.05, radius: 0.18, angle: 0, bounce: 1.3, kick: 2.4 },
+        { type: 'kicker', x: 0.42, z: -6.05, radius: 0.18, angle: Math.PI, bounce: 1.3, kick: 2.4 }
       ]
     },
     obstacles: []
