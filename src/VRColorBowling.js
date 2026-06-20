@@ -269,8 +269,10 @@ export class VRColorBowling {
     this.unlockedLevel = 1;
     this.hud.hideVictoryOverlay();
     this.startLevel(1);
-    this.vrPanel.showPlaying();
-    this.vrPanel.placeInFrontOfCamera();
+    if (this.isXRPresenting()) {
+      this.vrPanel.showPlaying();
+      this.vrPanel.placeInFrontOfCamera();
+    }
     this.audio.startBgm();
     this.syncVRPanel();
     return true;
@@ -299,7 +301,7 @@ export class VRColorBowling {
     this.releaseHeldControllerBalls();
     this.hud.hideVictoryOverlay();
     this.startLevel(nextLevel.id);
-    this.vrPanel.showPlaying();
+    if (this.isXRPresenting()) this.vrPanel.showPlaying();
     this.syncVRPanel();
     return true;
   }
@@ -309,7 +311,7 @@ export class VRColorBowling {
     this.unlockedLevel = 1;
     this.hud.hideVictoryOverlay();
     this.startLevel(1);
-    this.vrPanel.showPlaying();
+    if (this.isXRPresenting()) this.vrPanel.showPlaying();
     this.hud.updateHud('Đã reset về Level 1.', this.currentLevelIndex, this.mode,
       this.score.score, this.score.correctHits, this.remainingTime);
     this.syncVRPanel();
@@ -320,7 +322,7 @@ export class VRColorBowling {
     this.releaseHeldControllerBalls();
     this.hud.hideVictoryOverlay();
     this.startLevel(this.currentLevelIndex + 1);
-    this.vrPanel.showPlaying();
+    if (this.isXRPresenting()) this.vrPanel.showPlaying();
     this.syncVRPanel();
     return true;
   }
@@ -330,7 +332,7 @@ export class VRColorBowling {
     this.unlockedLevel = 1;
     this.hud.hideVictoryOverlay();
     this.startLevel(1);
-    this.vrPanel.showPlaying();
+    if (this.isXRPresenting()) this.vrPanel.showPlaying();
     this.syncVRPanel();
     return true;
   }
@@ -363,6 +365,10 @@ export class VRColorBowling {
 
   releaseHeldControllerBalls() {
     this.input?.releaseHeldBalls?.();
+  }
+
+  isXRPresenting() {
+    return Boolean(this.renderer?.xr?.isPresenting);
   }
 
   syncVRPanel() {
@@ -505,8 +511,10 @@ export class VRColorBowling {
       this.hud.updateHud(`Chiến thắng! Điểm Level ${levelNum}: ${this.score.score}.`,
         this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
       this.hud.showVictoryOverlay();
-      this.vrPanel.showVictory();
-      this.vrPanel.placeInFrontOfCamera();
+      if (this.isXRPresenting()) {
+        this.vrPanel.showVictory();
+        this.vrPanel.placeInFrontOfCamera();
+      }
       this.syncVRPanel();
       return;
     }
@@ -516,7 +524,7 @@ export class VRColorBowling {
     this.audio.win();
     this.hud.updateHud(`Qua màn! Tự động chuyển sang Level ${nextLevel.id}...`,
       this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
-    this.vrPanel.showPlaying();
+    if (this.isXRPresenting()) this.vrPanel.showPlaying();
     this.syncVRPanel();
 
     this.levelTransitionTimer = window.setTimeout(() => {
@@ -532,8 +540,10 @@ export class VRColorBowling {
     this.audio.lose();
     this.hud.updateHud('Hết giờ! Chơi lại level này để phục thù.',
       this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
-    this.vrPanel.showTimeout();
-    this.vrPanel.placeInFrontOfCamera();
+    if (this.isXRPresenting()) {
+      this.vrPanel.showTimeout();
+      this.vrPanel.placeInFrontOfCamera();
+    }
     this.syncVRPanel();
   }
 

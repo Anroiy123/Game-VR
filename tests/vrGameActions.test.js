@@ -11,6 +11,7 @@ function makeGame() {
     remainingTime: Infinity,
     levelRunning: true,
     levelTransitionTimer: null,
+    renderer: { xr: { isPresenting: true, getSession: vi.fn().mockReturnValue(null) } },
     _availableLevels: [],
     score: { score: 0, correctHits: 0, saveScore: vi.fn() },
     hud: {
