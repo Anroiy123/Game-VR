@@ -17,6 +17,8 @@ Người chơi nhặt bóng màu từ giá bóng, ném xuống lane bowling và 
 - WebXR VR mode qua `VRButton` và `renderer.xr`.
 - Điều khiển desktop bằng chuột để test nhanh.
 - Điều khiển VR bằng controller: nhặt bóng, vung tay và thả để ném.
+- Bảng điều khiển 3D trong VR: chọn mode, xem HUD, chuyển level, reset và chơi
+  lại hoàn toàn bằng một trong hai tay cầm Meta Quest 3.
 - 3 level học màu, mở khóa tuần tự.
 - 2 chế độ chơi:
   - `Easy`: không giới hạn thời gian, lane trống và bia cố định.
@@ -40,14 +42,14 @@ Người chơi nhặt bóng màu từ giá bóng, ném xuống lane bowling và 
 
 ## Công Nghệ Sử Dụng
 
-| Thành phần | Công nghệ |
-| --- | --- |
-| 3D engine | Three.js |
-| VR runtime | WebXR Device API |
-| Build tool | Vite |
-| UI/HUD | HTML, CSS |
-| Âm thanh | Web Audio API |
-| Deploy | GitHub Actions + GitHub Pages |
+| Thành phần | Công nghệ                     |
+| ---------- | ----------------------------- |
+| 3D engine  | Three.js                      |
+| VR runtime | WebXR Device API              |
+| Build tool | Vite                          |
+| UI/HUD     | HTML, CSS                     |
+| Âm thanh   | Web Audio API                 |
+| Deploy     | GitHub Actions + GitHub Pages |
 
 ## Yêu Cầu Môi Trường
 
@@ -99,31 +101,31 @@ Thư mục output sau build là `dist/`.
 
 ## Luật Level
 
-| Level | Nội dung | Luật chính |
-| --- | --- | --- |
-| Level 1 - Primary | Học màu cơ bản | Ném bóng Red, Yellow, Blue vào đúng bia cùng màu. |
-| Level 2 - Mix Secondary | Phối màu Secondary | Đặt 2 bóng Primary vào hộp mix để tạo Orange, Green, Purple, sau đó ném bóng mới vào đúng bia. |
-| Level 3 - Mix Tertiary & Tint | Phối màu Tertiary và Tint | Dùng hộp mix để tạo Secondary, Tertiary và Tint. White là bóng nguồn bắt buộc để tạo Tint. |
+| Level                         | Nội dung                  | Luật chính                                                                                     |
+| ----------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------- |
+| Level 1 - Primary             | Học màu cơ bản            | Ném bóng Red, Yellow, Blue vào đúng bia cùng màu.                                              |
+| Level 2 - Mix Secondary       | Phối màu Secondary        | Đặt 2 bóng Primary vào hộp mix để tạo Orange, Green, Purple, sau đó ném bóng mới vào đúng bia. |
+| Level 3 - Mix Tertiary & Tint | Phối màu Tertiary và Tint | Dùng hộp mix để tạo Secondary, Tertiary và Tint. White là bóng nguồn bắt buộc để tạo Tint.     |
 
 ## Công Thức Phối Màu
 
-| Công thức | Kết quả |
-| --- | --- |
-| Red + Yellow | Orange |
-| Blue + Yellow | Green |
-| Blue + Red | Purple |
-| Orange + Red | Red Orange |
+| Công thức       | Kết quả       |
+| --------------- | ------------- |
+| Red + Yellow    | Orange        |
+| Blue + Yellow   | Green         |
+| Blue + Red      | Purple        |
+| Orange + Red    | Red Orange    |
 | Orange + Yellow | Yellow Orange |
-| Green + Yellow | Yellow Green |
-| Blue + Green | Blue Green |
-| Blue + Purple | Blue Purple |
-| Purple + Red | Red Purple |
-| Red + White | Red Tint |
-| Yellow + White | Yellow Tint |
-| Blue + White | Blue Tint |
-| Orange + White | Orange Tint |
-| Green + White | Green Tint |
-| Purple + White | Purple Tint |
+| Green + Yellow  | Yellow Green  |
+| Blue + Green    | Blue Green    |
+| Blue + Purple   | Blue Purple   |
+| Purple + Red    | Red Purple    |
+| Red + White     | Red Tint      |
+| Yellow + White  | Yellow Tint   |
+| Blue + White    | Blue Tint     |
+| Orange + White  | Orange Tint   |
+| Green + White   | Green Tint    |
+| Purple + White  | Purple Tint   |
 
 ## Chế Độ Chơi
 
@@ -146,24 +148,32 @@ Thư mục output sau build là `dist/`.
 
 ### Desktop
 
-| Thao tác | Chức năng |
-| --- | --- |
-| Click bóng ở giá bóng | Chọn bóng cần ném. |
-| Click lane hoặc bia | Ném bóng đã chọn về vị trí click. |
-| Click slot hộp mix khi đang chọn bóng | Đặt bóng vào hộp mix. |
-| Bắn trúng bia thấp | Các bia phía trên cùng cột rơi xuống vị trí thấp hơn. |
-| Phím `F` | Đưa camera về lại góc gameplay. |
-| Phím `Esc` | Bỏ chọn bóng hiện tại. |
+| Thao tác                              | Chức năng                                             |
+| ------------------------------------- | ----------------------------------------------------- |
+| Click bóng ở giá bóng                 | Chọn bóng cần ném.                                    |
+| Click lane hoặc bia                   | Ném bóng đã chọn về vị trí click.                     |
+| Click slot hộp mix khi đang chọn bóng | Đặt bóng vào hộp mix.                                 |
+| Bắn trúng bia thấp                    | Các bia phía trên cùng cột rơi xuống vị trí thấp hơn. |
+| Phím `F`                              | Đưa camera về lại góc gameplay.                       |
+| Phím `Esc`                            | Bỏ chọn bóng hiện tại.                                |
 
 ### VR
 
-| Thao tác | Chức năng |
-| --- | --- |
-| Trỏ controller vào bóng và giữ select/trigger | Nhặt bóng. |
-| Vung tay rồi thả select/trigger | Ném bóng xuống lane. |
-| Thả bóng gần slot hộp mix | Đặt bóng vào hộp mix. |
-| Ném đúng màu | Ghi điểm, phát hiệu ứng và rung controller. |
-| Ném sai màu hoặc trượt | Tạo khói, phát âm thanh báo lỗi, đưa bóng về máng. |
+| Thao tác                                            | Chức năng                                                         |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| Bấm `Enter VR` trên Meta Quest Browser              | Bắt đầu phiên WebXR; đây là thao tác web duy nhất cần thiết.      |
+| Trỏ ray tay trái hoặc tay phải vào nút 3D + trigger | Chọn Easy/Hard, Next Level, Reset, đổi mode, retry hoặc chơi lại. |
+| Nút `A` hoặc `X`                                    | Mở hoặc thu gọn bảng điều khiển VR.                               |
+| Nút `B` hoặc `Y`                                    | Đóng bảng phụ hoặc hủy thao tác đang cầm bóng.                    |
+| Trỏ controller vào bóng và giữ select/trigger       | Nhặt bóng.                                                        |
+| Vung tay rồi thả select/trigger                     | Ném bóng xuống lane.                                              |
+| Thả bóng gần slot hộp mix                           | Đặt bóng vào hộp mix.                                             |
+| Ném đúng màu                                        | Ghi điểm, phát hiệu ứng và rung controller.                       |
+| Ném sai màu hoặc trượt                              | Tạo khói, phát âm thanh báo lỗi, đưa bóng về máng.                |
+
+Sau khi đã vào VR, người chơi không cần bấm HUD HTML. Menu bắt đầu, level, mode,
+điểm, timer, trạng thái hết giờ và màn chiến thắng đều được hiển thị trong
+không gian VR.
 
 ## Cấu Trúc Dự Án
 
@@ -191,14 +201,16 @@ Thư mục output sau build là `dist/`.
 
 ## Vai Trò Các File Chính
 
-| File | Vai trò |
-| --- | --- |
-| `index.html` | Khung HTML chính, HUD, nút điều khiển, overlay chiến thắng và entry script. |
-| `src/main.js` | Toàn bộ logic scene, level, vật lý bóng, phối màu, controller VR, HUD, audio và VFX. |
-| `src/styles.css` | Giao diện HUD, nút bấm, overlay chiến thắng và responsive layout. |
-| `vite.config.js` | Cấu hình Vite, port dev server và `base` tự động cho GitHub Pages. |
-| `.github/workflows/deploy-pages.yml` | Workflow build bằng Node 20 và deploy thư mục `dist` lên GitHub Pages. |
-| `docs/` | Tài liệu phụ trợ cho đề tài, báo cáo, slide, test, performance và demo. |
+| File                                 | Vai trò                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `index.html`                         | Khung HTML chính, HUD, nút điều khiển, overlay chiến thắng và entry script.          |
+| `src/main.js`                        | Toàn bộ logic scene, level, vật lý bóng, phối màu, controller VR, HUD, audio và VFX. |
+| `src/VRPanel.js`                     | Bảng điều khiển 3D dùng được bằng ray và trigger của cả hai controller.              |
+| `src/InputManager.js`                | Ánh xạ chuột và hai tay cầm WebXR, ray UI, nhặt/ném bóng và phím A/B/X/Y.            |
+| `src/styles.css`                     | Giao diện HUD, nút bấm, overlay chiến thắng và responsive layout.                    |
+| `vite.config.js`                     | Cấu hình Vite, port dev server và `base` tự động cho GitHub Pages.                   |
+| `.github/workflows/deploy-pages.yml` | Workflow build bằng Node 20 và deploy thư mục `dist` lên GitHub Pages.               |
+| `docs/`                              | Tài liệu phụ trợ cho đề tài, báo cáo, slide, test, performance và demo.              |
 
 ## Kiến Trúc Runtime
 
@@ -261,14 +273,14 @@ https://<github-username>.github.io/<repo-name>/
 
 ## Tài Liệu Trong Thư Mục `docs`
 
-| File | Nội dung |
-| --- | --- |
-| `01_Project_Proposal.md` | Mục tiêu, nội dung, luật chơi, công nghệ và sản phẩm nộp. |
-| `02_Report_Word_Outline.md` | Dàn ý báo cáo Word. |
-| `03_Slide_PowerPoint_Outline.md` | Dàn ý slide thuyết trình. |
-| `04_Testing_Checklist.md` | Checklist kiểm thử chức năng, audio, VR interaction và performance. |
-| `05_Performance_Guide.md` | Hướng dẫn tối ưu render, geometry, physics, script và audio. |
-| `06_Demo_Script.md` | Kịch bản demo 3-5 phút. |
+| File                             | Nội dung                                                            |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `01_Project_Proposal.md`         | Mục tiêu, nội dung, luật chơi, công nghệ và sản phẩm nộp.           |
+| `02_Report_Word_Outline.md`      | Dàn ý báo cáo Word.                                                 |
+| `03_Slide_PowerPoint_Outline.md` | Dàn ý slide thuyết trình.                                           |
+| `04_Testing_Checklist.md`        | Checklist kiểm thử chức năng, audio, VR interaction và performance. |
+| `05_Performance_Guide.md`        | Hướng dẫn tối ưu render, geometry, physics, script và audio.        |
+| `06_Demo_Script.md`              | Kịch bản demo 3-5 phút.                                             |
 
 ## Checklist Kiểm Thử Nhanh
 
@@ -294,13 +306,19 @@ Trước khi nộp hoặc demo, nên kiểm tra:
 - Ném sai màu có khói, âm thanh lỗi và trừ thời gian trong Hard mode.
 - Hoàn thành Level 3 hiện overlay chiến thắng.
 - Trên kính VR, nút `Enter VR` xuất hiện khi chạy qua HTTPS.
-- Controller VR nhặt và ném bóng ổn định.
+- Sau `Enter VR`, chọn được Easy và Hard bằng cả tay trái lẫn tay phải.
+- Panel VR hiển thị đúng level, mode, điểm, tiến độ, timer và trạng thái.
+- Trigger của cả hai tay bấm được Next, Reset, đổi mode, Retry và Play Again.
+- Controller VR nhặt, mix và ném bóng ổn định bằng cả hai tay.
+- Mở system menu hoặc tháo/đeo lại headset không tạo cú ném ngoài ý muốn.
 
 ## Ghi Chú Khi Test VR
 
 - WebXR thường yêu cầu HTTPS, trừ một số trường hợp localhost.
 - Nếu không thấy nút `Enter VR`, kiểm tra trình duyệt và thiết bị có hỗ trợ WebXR không.
 - Nếu âm thanh chưa phát, click/tương tác với trang trước vì trình duyệt chặn autoplay audio.
+- Trong VR, trigger đầu tiên trên panel cũng dùng để mở khóa AudioContext.
+- Nếu panel đang thu gọn, bấm `A` hoặc `X` để mở lại.
 - Nếu camera desktop bị lệch, nhấn `F`.
 - Nếu đang chọn nhầm bóng trên desktop, nhấn `Esc`.
 
