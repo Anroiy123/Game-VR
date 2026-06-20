@@ -59,6 +59,10 @@ export class InputManager {
       controller.userData.grabbed = null;
       controller.userData.history = [];
       controller.userData.hoveredTarget = null;
+      controller.userData.hoveredVRButton = null;
+      controller.userData.buttonPressedState = [];
+      controller.userData.inputSource = null;
+      controller.userData.index = i;
 
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
@@ -74,6 +78,13 @@ export class InputManager {
 
       controller.addEventListener('selectstart', (event) => this.onSelectStart(controller, event));
       controller.addEventListener('selectend', (event) => this.onSelectEnd(controller, event));
+      controller.addEventListener('connected', (event) => {
+        controller.userData.inputSource = event.data || null;
+      });
+      controller.addEventListener('disconnected', () => {
+        controller.userData.inputSource = null;
+        controller.userData.buttonPressedState = [];
+      });
 
       this.game.scene.add(controller);
       this.controllers.push(controller);
@@ -96,6 +107,15 @@ export class InputManager {
   }
 
   onSelectStart(controller, event) {
+    const vrButton = this.findControllerVRButton(controller);
+    if (vrButton) {
+      this.game.audio.startBgm();
+      if (this.game.vrPanel.activate(vrButton)) {
+        this.pulseController(event, 0.32, 55);
+      }
+      return;
+    }
+
     if (!this.game.levelRunning) return;
 
     const hit = this.findControllerBall(controller);
@@ -149,6 +169,13 @@ export class InputManager {
     const candidates = this.game.balls.balls.filter((ball) => ball.userData.state === 'ready');
     const hits = this.raycaster.intersectObjects(candidates, false);
     return hits[0] || null;
+  }
+
+  findControllerVRButton(controller) {
+    const interactive = this.game.vrPanel?.getInteractiveObjects?.() || [];
+    if (interactive.length === 0) return null;
+    this.setRaycasterFromController(controller);
+    return this.raycaster.intersectObjects(interactive, false)[0]?.object || null;
   }
 
   setRaycasterFromController(controller) {
@@ -636,7 +663,21 @@ export class InputManager {
   pulseController(event, intensity, duration) {
     const actuator = event?.data?.gamepad?.hapticActuators?.[0] || event?.inputSource?.gamepad?.hapticActuators?.[0];
     if (actuator?.pulse) {
+      try {
+        actuator.pulse(intensity, duration);
+      } catch {
+        // Haptic feedback is optional and must never block gameplay.
+      }
+    }
+  }
+
+  pulseInputSource(inputSource, intensity, duration) {
+    const actuator = inputSource?.gamepad?.hapticActuators?.[0];
+    if (!actuator?.pulse) return;
+    try {
       actuator.pulse(intensity, duration);
+    } catch {
+      // Some runtimes expose an actuator that can reject pulses.
     }
   }
 
@@ -646,22 +687,100 @@ export class InputManager {
     session.inputSources.forEach((source) => {
       const actuator = source.gamepad?.hapticActuators?.[0];
       if (actuator?.pulse) {
-        actuator.pulse(intensity, duration);
+        try {
+          actuator.pulse(intensity, duration);
+        } catch {
+          // Continue pulsing other controllers.
+        }
       }
+    });
+  }
+
+  updateControllerVRHover(controller, index) {
+    const button = this.findControllerVRButton(controller);
+    const changed = this.game.vrPanel?.setControllerHover?.(index, button) || false;
+    controller.userData.hoveredVRButton = button;
+    if (changed && button) {
+      this.pulseInputSource(controller.userData.inputSource, 0.08, 22);
+    }
+    return button;
+  }
+
+  updateGamepadButtons() {
+    const session = this.renderer.xr.getSession();
+    if (!session) return;
+
+    this.controllers.forEach((controller, index) => {
+      const inputSource = controller.userData.inputSource || session.inputSources[index];
+      const buttons = inputSource?.gamepad?.buttons;
+      if (!buttons) return;
+      const previous = controller.userData.buttonPressedState || [];
+      const primaryPressed = Boolean(buttons[4]?.pressed);
+      const secondaryPressed = Boolean(buttons[5]?.pressed);
+
+      if (primaryPressed && !previous[4]) {
+        this.game.vrPanel?.toggle?.();
+        this.game.vrPanel?.placeInFrontOfCamera?.();
+        this.pulseInputSource(inputSource, 0.18, 35);
+      }
+      if (secondaryPressed && !previous[5]) {
+        const closed = this.game.vrPanel?.closeSecondary?.() || false;
+        if (!closed) this.cancelControllerAction(controller);
+        this.pulseInputSource(inputSource, 0.14, 30);
+      }
+
+      previous[4] = primaryPressed;
+      previous[5] = secondaryPressed;
+      controller.userData.buttonPressedState = previous;
+    });
+  }
+
+  cancelControllerAction(controller) {
+    const ball = controller?.userData?.grabbed;
+    if (ball) {
+      this.game.scene.attach(ball);
+      controller.userData.grabbed = null;
+      this.game.balls.resetBall(ball);
+      return;
+    }
+    this.cancelDrag();
+  }
+
+  releaseHeldBalls() {
+    this.controllers.forEach((controller) => {
+      const ball = controller.userData.grabbed;
+      if (!ball) return;
+      this.game.scene.attach(ball);
+      controller.userData.grabbed = null;
+      this.game.mix?.clearMixSlotForBall?.(ball);
+      ball.userData.state = 'ready';
+      ball.userData.velocity?.set?.(0, 0, 0);
+      if (ball.userData.spawn) ball.position.copy(ball.userData.spawn);
+      ball.rotation.set(0, 0, 0);
+      ball.visible = true;
+    });
+    this.clearControllerHistory();
+  }
+
+  clearControllerHistory() {
+    this.controllers.forEach((controller) => {
+      controller.userData.history = [];
     });
   }
 
   updateControllers() {
     const now = performance.now() / 1000;
-    this.controllers.forEach((controller) => {
+    this.controllers.forEach((controller, index) => {
       const pos = new THREE.Vector3();
       pos.setFromMatrixPosition(controller.matrixWorld);
       controller.userData.history.push({ time: now, pos });
       while (controller.userData.history.length > 8) {
         controller.userData.history.shift();
       }
+      this.updateControllerVRHover(controller, index);
       this.updateControllerTargetInfo(controller);
     });
+    this.updateGamepadButtons();
   }
 
   update() {

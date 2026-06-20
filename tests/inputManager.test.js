@@ -128,3 +128,126 @@ describe('InputManager.finishAim', () => {
     expect(manager.game.balls.setSelectedBall).toHaveBeenCalledWith(null);
   });
 });
+
+describe('InputManager Quest controller UI', () => {
+  it('activates a VR button before attempting to grab a ball', () => {
+    const manager = Object.create(InputManager.prototype);
+    const controller = new THREE.Object3D();
+    const button = new THREE.Object3D();
+    manager.game = {
+      vrPanel: { activate: vi.fn().mockReturnValue(true) },
+      audio: { startBgm: vi.fn() }
+    };
+    manager.findControllerVRButton = vi.fn().mockReturnValue(button);
+    manager.findControllerBall = vi.fn();
+    manager.pulseController = vi.fn();
+
+    manager.onSelectStart(controller, {});
+
+    expect(manager.game.vrPanel.activate).toHaveBeenCalledWith(button);
+    expect(manager.findControllerBall).not.toHaveBeenCalled();
+  });
+
+  it('allows controller 0 and controller 1 to hover different buttons', () => {
+    const manager = Object.create(InputManager.prototype);
+    const buttons = [new THREE.Object3D(), new THREE.Object3D()];
+    const controllers = [new THREE.Object3D(), new THREE.Object3D()];
+    manager.game = {
+      vrPanel: {
+        setControllerHover: vi.fn().mockReturnValue(true)
+      }
+    };
+    manager.findControllerVRButton = vi.fn((controller) => buttons[controllers.indexOf(controller)]);
+    manager.pulseInputSource = vi.fn();
+
+    manager.updateControllerVRHover(controllers[0], 0);
+    manager.updateControllerVRHover(controllers[1], 1);
+
+    expect(manager.game.vrPanel.setControllerHover).toHaveBeenNthCalledWith(1, 0, buttons[0]);
+    expect(manager.game.vrPanel.setControllerHover).toHaveBeenNthCalledWith(2, 1, buttons[1]);
+  });
+
+  it('fires A/X toggle only on the pressed edge', () => {
+    const manager = Object.create(InputManager.prototype);
+    const controller = new THREE.Object3D();
+    controller.userData.buttonPressedState = [];
+    manager.controllers = [controller];
+    const primary = { pressed: true };
+    manager.renderer = {
+      xr: {
+        getSession: () => ({
+          inputSources: [{ gamepad: { buttons: [{}, {}, {}, {}, primary, { pressed: false }] } }]
+        })
+      }
+    };
+    manager.game = { vrPanel: { toggle: vi.fn(), closeSecondary: vi.fn() } };
+    manager.cancelControllerAction = vi.fn();
+
+    manager.updateGamepadButtons();
+    manager.updateGamepadButtons();
+
+    expect(manager.game.vrPanel.toggle).toHaveBeenCalledOnce();
+  });
+
+  it('fires B/Y close only on the pressed edge', () => {
+    const manager = Object.create(InputManager.prototype);
+    const controller = new THREE.Object3D();
+    controller.userData.buttonPressedState = [];
+    manager.controllers = [controller];
+    const secondary = { pressed: true };
+    manager.renderer = {
+      xr: {
+        getSession: () => ({
+          inputSources: [{ gamepad: { buttons: [{}, {}, {}, {}, { pressed: false }, secondary] } }]
+        })
+      }
+    };
+    manager.game = { vrPanel: { toggle: vi.fn(), closeSecondary: vi.fn().mockReturnValue(true) } };
+    manager.cancelControllerAction = vi.fn();
+
+    manager.updateGamepadButtons();
+    manager.updateGamepadButtons();
+
+    expect(manager.game.vrPanel.closeSecondary).toHaveBeenCalledOnce();
+    expect(manager.cancelControllerAction).not.toHaveBeenCalled();
+  });
+
+  it('releaseHeldBalls safely returns held balls before a level rebuild', () => {
+    const manager = Object.create(InputManager.prototype);
+    const controller = new THREE.Object3D();
+    const ball = new THREE.Object3D();
+    ball.userData = {
+      state: 'held',
+      spawn: new THREE.Vector3(1, 2, 3),
+      velocity: new THREE.Vector3(4, 5, 6)
+    };
+    controller.add(ball);
+    controller.userData.grabbed = ball;
+    manager.controllers = [controller];
+    manager.game = {
+      scene: new THREE.Scene(),
+      mix: { clearMixSlotForBall: vi.fn() }
+    };
+
+    manager.releaseHeldBalls();
+
+    expect(controller.userData.grabbed).toBeNull();
+    expect(ball.parent).toBe(manager.game.scene);
+    expect(ball.userData.state).toBe('ready');
+    expect(ball.position.equals(ball.userData.spawn)).toBe(true);
+    expect(ball.userData.velocity.length()).toBe(0);
+  });
+
+  it('clears controller history when XR visibility is hidden', () => {
+    const manager = Object.create(InputManager.prototype);
+    manager.controllers = [
+      { userData: { history: [{ time: 1 }] } },
+      { userData: { history: [{ time: 2 }] } }
+    ];
+
+    manager.clearControllerHistory();
+
+    expect(manager.controllers[0].userData.history).toEqual([]);
+    expect(manager.controllers[1].userData.history).toEqual([]);
+  });
+});
