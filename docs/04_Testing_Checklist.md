@@ -9,6 +9,14 @@
 - [ ] Complete all colors in Level 2 -> unlock Level 3.
 - [ ] Complete all colors in Level 3 -> victory state.
 - [ ] Hard mode timer reaches 0 -> fail state.
+- [ ] Easy Level 1-3 keeps a clear lane and fixed targets.
+- [ ] Hard Level 1 shows sparse pegs and fixed targets.
+- [ ] Hard Level 2 shows peg, bumper, gate posts, and a slow target roulette.
+- [ ] Hard Level 3 has more obstacles than Level 2 and a faster target roulette.
+- [ ] Peg collisions deflect the ball without trapping it.
+- [ ] Bumper collisions produce a visibly stronger bounce without a score/time penalty.
+- [ ] Correct-color hits use the moving target's world position and still score once.
+- [ ] Completed roulette targets disappear and the level completes after all required colors.
 
 ## B. Audio Tests
 - [ ] Background music loops.
@@ -29,3 +37,5 @@
 ## E. Regression
 - [ ] Re-test all levels after script changes.
 - [ ] Re-test all audio events after scene changes.
+- [ ] Switching Hard -> Easy rebuilds the level with no leftover obstacle or roulette group.
+- [ ] Re-entering a Hard level does not duplicate obstacles or target groups.
