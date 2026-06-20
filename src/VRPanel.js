@@ -161,6 +161,7 @@ export class VRPanel {
     });
     const next = this.buttons.get('next');
     next.enabled = Boolean(this.snapshot.hasNextUnlocked);
+    this.dirty = true;
     this.render();
   }
 

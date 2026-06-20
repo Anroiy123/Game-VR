@@ -20,6 +20,7 @@ export class HUD {
   }
 
   updateStatus(text) {
+    this.lastStatus = text;
     this.ui.status.textContent = text;
   }
 

@@ -9,6 +9,7 @@ import { MixSystem } from './MixSystem.js';
 import { InputManager } from './InputManager.js';
 import { ScoreManager } from './ScoreManager.js';
 import { HUD } from './HUD.js';
+import { VRPanel } from './VRPanel.js';
 import { createObstacleMesh, updateObstacleAnimations } from './ObstacleFactory.js';
 
 export class VRColorBowling {
@@ -41,6 +42,7 @@ export class VRColorBowling {
     // Initialize subsystems
     this.audio = new AudioEngine();
     this.hud = new HUD();
+    this.vrPanel = new VRPanel(this.scene, this.camera, (action) => this.handleVRAction(action));
     this.score = new ScoreManager();
     this.particles = new ParticlePool(this.scene);
     this.balls = new BallManager(this.scene, this);
@@ -53,6 +55,8 @@ export class VRColorBowling {
     this.startLevel(1);
 
     window.addEventListener('resize', () => this.onResize());
+    this.renderer.xr.addEventListener('sessionstart', () => this.onXRSessionStart());
+    this.renderer.xr.addEventListener('sessionend', () => this.onXRSessionEnd());
     this.renderer.setAnimationLoop(() => this.animate());
   }
 
@@ -244,53 +248,169 @@ export class VRColorBowling {
   }
 
   bindUI() {
-    this.hud.ui.easyBtn.addEventListener('click', () => {
-      this.mode = MODE.EASY;
-      this._availableLevels = getAvailableLevels(this.mode);
-      this.hud.hideVictoryOverlay();
-      this.startLevel(1);
-    });
-
-    this.hud.ui.hardBtn.addEventListener('click', () => {
-      this.mode = MODE.HARD;
-      this._availableLevels = getAvailableLevels(this.mode);
-      this.hud.hideVictoryOverlay();
-      this.startLevel(1);
-    });
-
-    this.hud.ui.nextBtn.addEventListener('click', () => {
-      const available = this._availableLevels;
-      const currentPos = available.findIndex((l) => l.id === this.currentLevelIndex + 1);
-      const nextLevel = available[currentPos + 1];
-      if (!nextLevel) {
-        this.hud.updateHud('Bạn đang ở level cuối.',
-          this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
-        return;
-      }
-
-      this.unlockedLevel = Math.max(this.unlockedLevel, nextLevel.id);
-      this.hud.hideVictoryOverlay();
-      this.startLevel(nextLevel.id);
-    });
-
-    this.hud.ui.resetBtn.addEventListener('click', () => {
-      this.unlockedLevel = 1;
-      this.hud.hideVictoryOverlay();
-      this.startLevel(1);
-      this.hud.updateHud('Đã reset về Level 1.', this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
-    });
-
-    this.hud.ui.playAgainBtn.addEventListener('click', () => {
-      this.unlockedLevel = 1;
-      this.hud.hideVictoryOverlay();
-      this.startLevel(1);
-    });
+    this.hud.ui.easyBtn.addEventListener('click', () => this.startMode(MODE.EASY));
+    this.hud.ui.hardBtn.addEventListener('click', () => this.startMode(MODE.HARD));
+    this.hud.ui.nextBtn.addEventListener('click', () => this.goToNextLevel());
+    this.hud.ui.resetBtn.addEventListener('click', () => this.resetProgress());
+    this.hud.ui.playAgainBtn.addEventListener('click', () => this.playAgain());
 
     const unlockAudio = () => {
       this.audio.startBgm();
       window.removeEventListener('pointerdown', unlockAudio);
     };
     window.addEventListener('pointerdown', unlockAudio);
+  }
+
+  startMode(mode) {
+    if (mode !== MODE.EASY && mode !== MODE.HARD) return false;
+    this.releaseHeldControllerBalls();
+    this.mode = mode;
+    this._availableLevels = getAvailableLevels(mode);
+    this.unlockedLevel = 1;
+    this.hud.hideVictoryOverlay();
+    this.startLevel(1);
+    this.vrPanel.showPlaying();
+    this.vrPanel.placeInFrontOfCamera();
+    this.audio.startBgm();
+    this.syncVRPanel();
+    return true;
+  }
+
+  getNextAvailableLevel() {
+    const currentLevelId = this.currentLevelIndex + 1;
+    const currentPos = this._availableLevels.findIndex((level) => level.id === currentLevelId);
+    return currentPos >= 0 ? this._availableLevels[currentPos + 1] || null : null;
+  }
+
+  goToNextLevel() {
+    const nextLevel = this.getNextAvailableLevel();
+    if (!nextLevel) {
+      this.hud.updateHud('Bạn đang ở level cuối.',
+        this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+      this.syncVRPanel();
+      return false;
+    }
+    if (nextLevel.id > this.unlockedLevel) {
+      this.hud.updateHud('Level tiếp theo chưa mở khóa.',
+        this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+      this.syncVRPanel();
+      return false;
+    }
+    this.releaseHeldControllerBalls();
+    this.hud.hideVictoryOverlay();
+    this.startLevel(nextLevel.id);
+    this.vrPanel.showPlaying();
+    this.syncVRPanel();
+    return true;
+  }
+
+  resetProgress() {
+    this.releaseHeldControllerBalls();
+    this.unlockedLevel = 1;
+    this.hud.hideVictoryOverlay();
+    this.startLevel(1);
+    this.vrPanel.showPlaying();
+    this.hud.updateHud('Đã reset về Level 1.', this.currentLevelIndex, this.mode,
+      this.score.score, this.score.correctHits, this.remainingTime);
+    this.syncVRPanel();
+    return true;
+  }
+
+  retryCurrentLevel() {
+    this.releaseHeldControllerBalls();
+    this.hud.hideVictoryOverlay();
+    this.startLevel(this.currentLevelIndex + 1);
+    this.vrPanel.showPlaying();
+    this.syncVRPanel();
+    return true;
+  }
+
+  playAgain() {
+    this.releaseHeldControllerBalls();
+    this.unlockedLevel = 1;
+    this.hud.hideVictoryOverlay();
+    this.startLevel(1);
+    this.vrPanel.showPlaying();
+    this.syncVRPanel();
+    return true;
+  }
+
+  changeMode() {
+    this.releaseHeldControllerBalls();
+    this.cancelLevelTransition();
+    this.levelRunning = false;
+    this.audio.stopRolling();
+    this.vrPanel.showMenu();
+    this.vrPanel.placeInFrontOfCamera();
+    this.syncVRPanel();
+    return true;
+  }
+
+  handleVRAction(action) {
+    const actions = {
+      easy: () => this.startMode(MODE.EASY),
+      hard: () => this.startMode(MODE.HARD),
+      next: () => this.goToNextLevel(),
+      reset: () => this.resetProgress(),
+      retry: () => this.retryCurrentLevel(),
+      playAgain: () => this.playAgain(),
+      changeMode: () => this.changeMode()
+    };
+    if (!actions[action]) return false;
+    this.audio.startBgm();
+    return actions[action]();
+  }
+
+  releaseHeldControllerBalls() {
+    this.input?.releaseHeldBalls?.();
+  }
+
+  syncVRPanel() {
+    if (!this.vrPanel) return;
+    const level = LEVELS[this.currentLevelIndex];
+    const totalTargets = level?.targetColorIds?.length || 3;
+    const nextLevel = this.getNextAvailableLevel();
+    this.vrPanel.update({
+      levelLabel: level?.label || '',
+      mode: this.mode,
+      score: this.score.score,
+      correctHits: this.score.correctHits,
+      totalTargets,
+      remainingTime: this.remainingTime,
+      status: this.hud.lastStatus || '',
+      hasNextUnlocked: Boolean(nextLevel && nextLevel.id <= this.unlockedLevel)
+    });
+  }
+
+  onXRSessionStart() {
+    this.cancelLevelTransition();
+    this.releaseHeldControllerBalls();
+    this.input?.clearControllerHistory?.();
+    this.levelRunning = false;
+    this.vrPanel.showMenu();
+    this.vrPanel.placeInFrontOfCamera();
+    this.syncVRPanel();
+
+    this.xrSession = this.renderer?.xr?.getSession?.() || null;
+    if (this.xrSession) {
+      this.xrVisibilityHandler = () => {
+        if (this.xrSession.visibilityState !== 'visible') {
+          this.input?.clearControllerHistory?.();
+        }
+      };
+      this.xrSession.addEventListener('visibilitychange', this.xrVisibilityHandler);
+    }
+  }
+
+  onXRSessionEnd() {
+    if (this.xrSession && this.xrVisibilityHandler) {
+      this.xrSession.removeEventListener('visibilitychange', this.xrVisibilityHandler);
+    }
+    this.xrSession = null;
+    this.xrVisibilityHandler = null;
+    this.vrPanel.group.visible = false;
+    this.vrPanel.clearHover();
+    this.input?.clearControllerHistory?.();
   }
 
   startLevel(levelId) {
@@ -385,6 +505,9 @@ export class VRColorBowling {
       this.hud.updateHud(`Chiến thắng! Điểm Level ${levelNum}: ${this.score.score}.`,
         this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
       this.hud.showVictoryOverlay();
+      this.vrPanel.showVictory();
+      this.vrPanel.placeInFrontOfCamera();
+      this.syncVRPanel();
       return;
     }
 
@@ -393,6 +516,8 @@ export class VRColorBowling {
     this.audio.win();
     this.hud.updateHud(`Qua màn! Tự động chuyển sang Level ${nextLevel.id}...`,
       this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    this.vrPanel.showPlaying();
+    this.syncVRPanel();
 
     this.levelTransitionTimer = window.setTimeout(() => {
       this.hud.hideVictoryOverlay();
@@ -407,6 +532,9 @@ export class VRColorBowling {
     this.audio.lose();
     this.hud.updateHud('Hết giờ! Chơi lại level này để phục thù.',
       this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
+    this.vrPanel.showTimeout();
+    this.vrPanel.placeInFrontOfCamera();
+    this.syncVRPanel();
   }
 
   cancelLevelTransition() {
@@ -435,6 +563,7 @@ export class VRColorBowling {
       this.hud.renderLabels(this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
     }
 
+    this.syncVRPanel();
     this.renderer.render(this.scene, this.camera);
   }
 
