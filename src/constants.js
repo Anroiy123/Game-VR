@@ -243,7 +243,7 @@ export const LAYOUT = {
 };
 
 export const AIM = {
-  minDragPx: 12,
+  minDragPx: 6,
   minDragRatio: 0.05,
   pixelsForMaxPower: 120,
   minPower: 2.6,

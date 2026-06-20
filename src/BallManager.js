@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { COLORS, LEVELS, LAYOUT } from './constants.js';
-import { resolveTriangleCollision } from './triangleCollision.js';
-import { resolveSweptBoomerangCollision } from './boomerangCollision.js';
+import { resolveSweptTriangleCollision, resolveTriangleCollision } from './triangleCollision.js';
+import { resolveBoomerangCollision, resolveSweptBoomerangCollision } from './boomerangCollision.js';
+import { triggerKickerBounce } from './ObstacleFactory.js';
 
 export class BallManager {
   static computeRackRestX(slotIndex, readyCount) {
@@ -262,9 +263,18 @@ export class BallManager {
       const velocity = ball.userData.velocity;
       const bounce = obstacle.userData.bounce ?? 0.78;
       const reflected = velocity.clone().reflect(normal).multiplyScalar(bounce);
+      if (obstacle.userData.obstacleType === 'bumper') {
+        const horizontalSpeed = Math.hypot(reflected.x, reflected.z);
+        if (horizontalSpeed > 18) {
+          const scale = 18 / horizontalSpeed;
+          reflected.x *= scale;
+          reflected.z *= scale;
+        }
+      }
       velocity.x = reflected.x;
       velocity.z = reflected.z;
-      velocity.y = Math.max(velocity.y, 0.55);
+      const lift = obstacle.userData.obstacleType === 'bumper' ? 1.15 : 0.55;
+      velocity.y = Math.max(velocity.y, lift);
       ball.position.x = obstacle.position.x + normal.x * minDist;
       ball.position.z = obstacle.position.z + normal.z * minDist;
       ball.userData.cooldown = 0.08;
@@ -332,7 +342,12 @@ export class BallManager {
     this.restoreBallGlow(this.selectedBall);
     this.selectedBall = ball;
     if (ball && this.hoveredBall === ball) {
-      this.setHoveredBall(null);
+      this.hoveredBall = null;
+    }
+
+    this.hoverRing.visible = Boolean(ball);
+    if (ball) {
+      this.positionHoverRing(ball);
     }
   }
 
@@ -352,7 +367,16 @@ export class BallManager {
   }
 
   updateHoverRing() {
-    if (!this.hoveredBall || !this.hoverRing.visible) return;
+    const ringBall = this.selectedBall || this.hoveredBall;
+    if (!ringBall || !this.hoverRing.visible) return;
+    if (this.selectedBall) {
+      if (this.selectedBall.visible === false) {
+        this.setSelectedBall(null);
+        return;
+      }
+      this.positionHoverRing(this.selectedBall);
+      return;
+    }
     if ((this.hoveredBall.userData?.state !== 'ready' && this.hoveredBall.userData?.state !== 'placed') || this.hoveredBall.visible === false) {
       this.setHoveredBall(null);
       return;
@@ -408,7 +432,13 @@ export class BallManager {
   handleKickerCollision(ball, obstacle) {
     if (ball.userData.cooldown > 0) return;
 
-    const hit = resolveTriangleCollision(ball.position, LAYOUT.ballRadius, obstacle);
+    const directHit = resolveTriangleCollision(ball.position, LAYOUT.ballRadius, obstacle);
+    const previousPosition = ball.userData.previousPosition;
+    const hit = directHit || (
+      previousPosition
+        ? resolveSweptTriangleCollision(previousPosition, ball.position, LAYOUT.ballRadius, obstacle)
+        : null
+    );
     if (!hit) return;
 
     const velocity = ball.userData.velocity;
@@ -418,18 +448,19 @@ export class BallManager {
     reflected.addScaledVector(hit.tangent, hit.hitOffset * kick);
 
     const horizontalSpeed = Math.hypot(reflected.x, reflected.z);
-    if (horizontalSpeed > 18) {
-      const scale = 18 / horizontalSpeed;
+    if (horizontalSpeed > 20) {
+      const scale = 20 / horizontalSpeed;
       reflected.x *= scale;
       reflected.z *= scale;
     }
 
     velocity.x = reflected.x;
     velocity.z = reflected.z;
-    velocity.y = Math.max(velocity.y, 0.75);
+    velocity.y = Math.max(velocity.y, 1.15);
     ball.position.x = hit.resolvedPosition.x;
     ball.position.z = hit.resolvedPosition.z;
     ball.userData.cooldown = 0.1;
+    triggerKickerBounce(obstacle, hit.hitOffset);
     this.game.audio.bumper();
     this.game.particles.spawnSpark(ball.position, 0x31d8ff, 22, 0.36);
   }
@@ -437,11 +468,17 @@ export class BallManager {
   handleBoomerangCollision(ball, obstacle) {
     if (ball.userData.cooldown > 0) return;
 
-    const hit = resolveSweptBoomerangCollision(
-      ball.userData.previousPosition,
-      ball.position,
-      LAYOUT.ballRadius,
-      obstacle
+    const directHit = resolveBoomerangCollision(ball.position, LAYOUT.ballRadius, obstacle);
+    const previousPosition = ball.userData.previousPosition;
+    const hit = directHit || (
+      previousPosition
+        ? resolveSweptBoomerangCollision(
+          previousPosition,
+          ball.position,
+          LAYOUT.ballRadius,
+          obstacle
+        )
+        : null
     );
     if (!hit) return;
 
