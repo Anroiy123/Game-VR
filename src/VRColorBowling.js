@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/examples/jsm/webxr/VRButton.js';
-import { LEVELS, MODE, LAYOUT, AIM, getLevelRuntimeConfig } from './constants.js';
+import { LEVELS, MODE, LAYOUT, AIM, getLevelRuntimeConfig, getAvailableLevels } from './constants.js';
 import { AudioEngine } from './AudioEngine.js';
 import { ParticlePool } from './ParticlePool.js';
 import { BallManager } from './BallManager.js';
@@ -9,7 +9,7 @@ import { MixSystem } from './MixSystem.js';
 import { InputManager } from './InputManager.js';
 import { ScoreManager } from './ScoreManager.js';
 import { HUD } from './HUD.js';
-import { createObstacleMesh } from './ObstacleFactory.js';
+import { createObstacleMesh, updateObstacleAnimations } from './ObstacleFactory.js';
 
 export class VRColorBowling {
   constructor() {
@@ -36,6 +36,7 @@ export class VRColorBowling {
     this.levelRunning = false;
     this.levelTransitionTimer = null;
     this.obstacleObjects = [];
+    this._availableLevels = getAvailableLevels(this.mode);
 
     // Initialize subsystems
     this.audio = new AudioEngine();
@@ -169,16 +170,26 @@ export class VRColorBowling {
     const pointCount = AIM.trajectoryPoints;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
-    const material = new THREE.LineBasicMaterial({
+    const material = new THREE.LineDashedMaterial({
       color: 0x39e4ff,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.9,
+      dashSize: 0.2,
+      gapSize: 0.1
     });
 
     this.aimLine = new THREE.Line(geometry, material);
     this.aimLine.visible = false;
     this.aimLine.userData.pointCount = pointCount;
     this.scene.add(this.aimLine);
+
+    const arrowGeo = new THREE.ConeGeometry(0.06, 0.2, 12);
+    arrowGeo.translate(0, 0.1, 0);
+    arrowGeo.rotateX(Math.PI / 2);
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0x39e4ff, transparent: true, opacity: 0.9 });
+    this.aimArrow = new THREE.Mesh(arrowGeo, arrowMat);
+    this.aimArrow.visible = false;
+    this.scene.add(this.aimArrow);
   }
 
   addBackWall() {
@@ -235,27 +246,31 @@ export class VRColorBowling {
   bindUI() {
     this.hud.ui.easyBtn.addEventListener('click', () => {
       this.mode = MODE.EASY;
+      this._availableLevels = getAvailableLevels(this.mode);
       this.hud.hideVictoryOverlay();
       this.startLevel(1);
     });
 
     this.hud.ui.hardBtn.addEventListener('click', () => {
       this.mode = MODE.HARD;
+      this._availableLevels = getAvailableLevels(this.mode);
       this.hud.hideVictoryOverlay();
       this.startLevel(1);
     });
 
     this.hud.ui.nextBtn.addEventListener('click', () => {
-      const next = this.currentLevelIndex + 2;
-      if (next > LEVELS.length) {
+      const available = this._availableLevels;
+      const currentPos = available.findIndex((l) => l.id === this.currentLevelIndex + 1);
+      const nextLevel = available[currentPos + 1];
+      if (!nextLevel) {
         this.hud.updateHud('Bạn đang ở level cuối.',
           this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
         return;
       }
 
-      this.unlockedLevel = Math.max(this.unlockedLevel, next);
+      this.unlockedLevel = Math.max(this.unlockedLevel, nextLevel.id);
       this.hud.hideVictoryOverlay();
-      this.startLevel(next);
+      this.startLevel(nextLevel.id);
     });
 
     this.hud.ui.resetBtn.addEventListener('click', () => {
@@ -286,12 +301,14 @@ export class VRColorBowling {
       return;
     }
 
-    const baseCfg = LEVELS[levelId - 1];
+    const baseCfg = LEVELS.find((l) => l.id === levelId);
+    if (!baseCfg) return;
     const cfg = getLevelRuntimeConfig(baseCfg, this.mode);
     this.currentLevelIndex = levelId - 1;
     this.levelRunning = true;
     this.score.reset();
-    this.remainingTime = this.mode === MODE.HARD ? cfg.hardTime : Infinity;
+    this._availableLevels = getAvailableLevels(this.mode);
+    this.remainingTime = Infinity;
 
     this.input.cancelDrag();
     this.balls.setSelectedBall(null);
@@ -303,7 +320,12 @@ export class VRColorBowling {
     this.targets.buildTargets(cfg);
     this.balls.spawnReturnBalls(cfg);
     this.input.focusDesktopView();
-    const targetHint = cfg.targetLayout === 'roulette' ? 'bia đang xoay' : 'bia cố định';
+
+    const layout = cfg.targetLayout;
+    let targetHint = 'bia cố định';
+    if (layout === 'roulette') targetHint = 'bia đang xoay';
+    else if (layout === 'slideVertical') targetHint = 'bia di chuyển lên xuống';
+    else if (layout === 'slideHorizontal') targetHint = 'bia di chuyển ngang';
 
     if (cfg.mixing) {
       this.hud.updateHud(`${cfg.label}: đặt 2 bóng vào hộp mix để tạo màu mới, rồi ném bóng đúng màu vào ${targetHint}.`,
@@ -321,8 +343,15 @@ export class VRColorBowling {
 
     this.obstacleObjects.forEach((obj) => {
       this.scene.remove(obj);
-      obj.geometry.dispose();
-      obj.material.dispose();
+      obj.traverse((child) => {
+        if (!child.isMesh) return;
+        child.geometry.dispose();
+        if (Array.isArray(child.material)) {
+          child.material.forEach((material) => material.dispose());
+        } else {
+          child.material.dispose();
+        }
+      });
     });
     this.obstacleObjects = [];
 
@@ -347,22 +376,27 @@ export class VRColorBowling {
 
     this.score.saveScore(levelNum, this.mode, this.score.score);
 
-    if (levelNum >= LEVELS.length) {
+    const available = this._availableLevels;
+    const currentPos = available.findIndex((l) => l.id === levelNum);
+    const isLastLevel = currentPos === available.length - 1;
+
+    if (isLastLevel) {
       this.audio.win();
-      this.hud.updateHud(`Chiến thắng! Tổng điểm Level 3: ${this.score.score}.`,
+      this.hud.updateHud(`Chiến thắng! Điểm Level ${levelNum}: ${this.score.score}.`,
         this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
       this.hud.showVictoryOverlay();
       return;
     }
 
-    this.unlockedLevel = Math.max(this.unlockedLevel, levelNum + 1);
+    const nextLevel = available[currentPos + 1];
+    this.unlockedLevel = Math.max(this.unlockedLevel, nextLevel.id);
     this.audio.win();
-    this.hud.updateHud(`Qua màn! Tự động chuyển sang Level ${this.unlockedLevel}...`,
+    this.hud.updateHud(`Qua màn! Tự động chuyển sang Level ${nextLevel.id}...`,
       this.currentLevelIndex, this.mode, this.score.score, this.score.correctHits, this.remainingTime);
 
     this.levelTransitionTimer = window.setTimeout(() => {
       this.hud.hideVictoryOverlay();
-      this.startLevel(this.unlockedLevel);
+      this.startLevel(nextLevel.id);
     }, 1500);
   }
 
@@ -384,14 +418,15 @@ export class VRColorBowling {
   animate() {
     const dt = Math.min(this.clock.getDelta(), 0.033);
 
-    this.input.update();
+    this.input.update(dt);
     this.targets.animateTargets(dt);
+    updateObstacleAnimations(this.obstacleObjects, dt);
     this.balls.balls.forEach((ball) => this.balls.updateBallPhysics(ball, dt));
     this.balls.updateReturnSettle(dt);
     this.particles.update(dt);
     this.balls.stopRollingIfIdle();
 
-    if (this.levelRunning && this.mode === MODE.HARD) {
+    if (this.levelRunning && this.mode === MODE.HARD && Number.isFinite(this.remainingTime)) {
       this.remainingTime -= dt;
       if (this.remainingTime <= 0) {
         this.remainingTime = 0;

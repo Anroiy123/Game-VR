@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COLORS, LEVELS, LAYOUT } from './constants.js';
 import { resolveTriangleCollision } from './triangleCollision.js';
+import { resolveSweptBoomerangCollision } from './boomerangCollision.js';
 
 export class BallManager {
   static computeRackRestX(slotIndex, readyCount) {
@@ -244,6 +245,9 @@ export class BallManager {
       if (obstacle.userData.obstacleType === 'kicker') {
         this.handleKickerCollision(ball, obstacle);
         return;
+      } else if (obstacle.userData.obstacleType === 'boomerang') {
+        this.handleBoomerangCollision(ball, obstacle);
+        return;
       }
 
       const dx = ball.position.x - obstacle.position.x;
@@ -336,7 +340,7 @@ export class BallManager {
     const canShow =
       ball &&
       ball !== this.selectedBall &&
-      ball.userData?.state === 'ready' &&
+      (ball.userData?.state === 'ready' || ball.userData?.state === 'placed') &&
       ball.visible !== false;
 
     this.hoveredBall = canShow ? ball : null;
@@ -349,7 +353,7 @@ export class BallManager {
 
   updateHoverRing() {
     if (!this.hoveredBall || !this.hoverRing.visible) return;
-    if (this.hoveredBall.userData?.state !== 'ready' || this.hoveredBall.visible === false) {
+    if ((this.hoveredBall.userData?.state !== 'ready' && this.hoveredBall.userData?.state !== 'placed') || this.hoveredBall.visible === false) {
       this.setHoveredBall(null);
       return;
     }
@@ -428,6 +432,31 @@ export class BallManager {
     ball.userData.cooldown = 0.1;
     this.game.audio.bumper();
     this.game.particles.spawnSpark(ball.position, 0x31d8ff, 22, 0.36);
+  }
+
+  handleBoomerangCollision(ball, obstacle) {
+    if (ball.userData.cooldown > 0) return;
+
+    const hit = resolveSweptBoomerangCollision(
+      ball.userData.previousPosition,
+      ball.position,
+      LAYOUT.ballRadius,
+      obstacle
+    );
+    if (!hit) return;
+
+    const velocity = ball.userData.velocity;
+    const bounce = obstacle.userData.bounce ?? 0.82;
+    const reflected = velocity.clone().reflect(hit.normal).multiplyScalar(bounce);
+
+    velocity.x = reflected.x;
+    velocity.z = reflected.z;
+    velocity.y = Math.max(velocity.y, 0.62);
+    ball.position.x = hit.resolvedPosition.x;
+    ball.position.z = hit.resolvedPosition.z;
+    ball.userData.cooldown = 0.1;
+    this.game.audio.bumper();
+    this.game.particles.spawnSpark(ball.position, 0xffbb22, 18, 0.3);
   }
 
   clear() {

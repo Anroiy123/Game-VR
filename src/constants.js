@@ -71,7 +71,56 @@ export const LEVELS = [
   },
   {
     id: 2,
-    label: 'Level 2 - Mix Secondary',
+    label: 'Level 2 - Primary (Di chuyển dọc)',
+    tier: TIERS.PRIMARY,
+    hardOnly: true,
+    hardTime: 45,
+    targetRadius: 0.34,
+    bumperHeight: 0.22,
+    targetLayout: 'fixed',
+    hard: {
+      targetLayout: 'slideVertical',
+      slideSpeed: 1.3,
+      slideRange: 0.85,
+      obstacles: [
+        { type: 'peg', x: -0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0.55, z: -1.2, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0, z: -2.5, radius: 0.13, bounce: 0.76 },
+        { type: 'bumper', x: -0.6, z: -3.6, radius: 0.15, bounce: 1.38 },
+        { type: 'bumper', x: 0.6, z: -3.6, radius: 0.15, bounce: 1.38 },
+        { type: 'peg', x: 0, z: -4.8, radius: 0.13, bounce: 0.76 }
+      ]
+    },
+    obstacles: []
+  },
+  {
+    id: 3,
+    label: 'Level 3 - Primary (Di chuyển ngang)',
+    tier: TIERS.PRIMARY,
+    hardOnly: true,
+    hardTime: 50,
+    targetRadius: 0.34,
+    bumperHeight: 0.22,
+    targetLayout: 'fixed',
+    hard: {
+      targetLayout: 'slideHorizontal',
+      slideSpeed: 1.1,
+      slideRange: 0.52,
+      obstacles: [
+        { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+        { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
+        { type: 'bumper', x: 0, z: -2.4, radius: 0.15, bounce: 1.42 },
+        { type: 'peg', x: -0.75, z: -3.4, radius: 0.12, bounce: 0.76 },
+        { type: 'peg', x: 0.75, z: -3.4, radius: 0.12, bounce: 0.76 },
+        { type: 'kicker', x: -0.22, z: -3.85, radius: 0.26, length: 0.52, width: 0.16, angle: Math.PI * 2 / 3, bounce: 1.48, kick: 2.6 },
+        { type: 'kicker', x: 0.22, z: -5.65, radius: 0.26, length: 0.52, width: 0.16, angle: -Math.PI * 2 / 3, bounce: 1.48, kick: 2.6 }
+      ]
+    },
+    obstacles: []
+  },
+  {
+    id: 4,
+    label: 'Level 4 - Mix Secondary',
     tier: TIERS.SECONDARY,
     hardTime: 70,
     targetRadius: 0.2,
@@ -89,20 +138,19 @@ export const LEVELS = [
       obstacles: [
         { type: 'peg', x: -0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
         { type: 'peg', x: 0.62, z: -1.1, radius: 0.11, bounce: 0.74 },
-        { type: 'bumper', x: 0, z: -2.0, radius: 0.16, bounce: 0.9 },
-        { type: 'peg', x: -0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
-        { type: 'peg', x: 0.75, z: -3.0, radius: 0.12, bounce: 0.76 },
-        { type: 'kicker', x: -0.38, z: -4.05, radius: 0.18, angle: Math.PI / 6, bounce: 1.22, kick: 1.8 },
-        { type: 'kicker', x: 0.38, z: -4.05, radius: 0.18, angle: -Math.PI / 6, bounce: 1.22, kick: 1.8 },
-        { type: 'peg', x: 0, z: -5.1, radius: 0.13, bounce: 0.76 },
-        { type: 'bumper', x: 0.58, z: -5.8, radius: 0.16, bounce: 0.9 }
+        { type: 'bumper', x: 0, z: -2.0, radius: 0.16, bounce: 1.42 },
+        { type: 'boomerang', x: -0.72, z: -3.0, mirror: -1, angle: Math.PI / 6, bounce: 0.84 },
+        { type: 'boomerang', x: 0.72, z: -3.0, mirror: 1, angle: -Math.PI / 6, bounce: 0.84 },
+        { type: 'kicker', x: -0.22, z: -3.85, radius: 0.26, length: 0.52, width: 0.16, angle: Math.PI * 2 / 3, bounce: 1.48, kick: 2.6 },
+        { type: 'kicker', x: 0.22, z: -5.65, radius: 0.26, length: 0.52, width: 0.16, angle: -Math.PI * 2 / 3, bounce: 1.48, kick: 2.6 },
+        { type: 'peg', x: 0, z: -5.1, radius: 0.13, bounce: 0.76 }
       ]
     },
     obstacles: []
   },
   {
-    id: 3,
-    label: 'Level 3 - Mix Tertiary & Tint',
+    id: 5,
+    label: 'Level 5 - Mix Tertiary & Tint',
     tier: TIERS.TINT,
     hardTime: 130,
     targetRadius: 0.2,
@@ -125,19 +173,17 @@ export const LEVELS = [
       rouletteRadiusX: 1.0,
       rouletteRadiusY: 1.0,
       obstacles: [
-        { type: 'peg', x: -0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
+        { type: 'peg', x: -0.78, z: -0.95, radius: 0.075, bounce: 0.73 },
         { type: 'peg', x: 0, z: -1.3, radius: 0.14, bounce: 0.77 },
-        { type: 'peg', x: 0.78, z: -0.95, radius: 0.1, bounce: 0.73 },
-        { type: 'bumper', x: -0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
-        { type: 'bumper', x: 0.5, z: -2.25, radius: 0.17, bounce: 0.93 },
+        { type: 'peg', x: 0.78, z: -0.95, radius: 0.075, bounce: 0.73 },
+        { type: 'bumper', x: -0.5, z: -2.25, radius: 0.17, bounce: 1.45 },
+        { type: 'bumper', x: 0.5, z: -2.25, radius: 0.17, bounce: 1.45 },
         { type: 'peg', x: 0, z: -3.05, radius: 0.12, bounce: 0.76 },
-        { type: 'kicker', x: -0.4, z: -3.85, radius: 0.18, angle: Math.PI / 6, bounce: 1.28, kick: 2.2 },
-        { type: 'kicker', x: 0.4, z: -3.85, radius: 0.18, angle: -Math.PI / 6, bounce: 1.28, kick: 2.2 },
-        { type: 'peg', x: -0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
-        { type: 'peg', x: 0.82, z: -4.65, radius: 0.1, bounce: 0.73 },
-        { type: 'bumper', x: 0, z: -5.3, radius: 0.18, bounce: 0.94 },
-        { type: 'kicker', x: -0.42, z: -6.05, radius: 0.18, angle: 0, bounce: 1.3, kick: 2.4 },
-        { type: 'kicker', x: 0.42, z: -6.05, radius: 0.18, angle: Math.PI, bounce: 1.3, kick: 2.4 }
+        { type: 'kicker', x: -0.22, z: -3.85, radius: 0.26, length: 0.52, width: 0.16, angle: Math.PI * 2 / 3, bounce: 1.55, kick: 3.0 },
+        { type: 'boomerang', x: -0.72, z: -4.65, mirror: -1, angle: Math.PI / 6, bounce: 0.84 },
+        { type: 'boomerang', x: 0.72, z: -4.65, mirror: 1, angle: -Math.PI / 6, bounce: 0.84 },
+        { type: 'bumper', x: 0, z: -5.3, radius: 0.18, bounce: 1.48 },
+        { type: 'kicker', x: 0.22, z: -5.65, radius: 0.26, length: 0.52, width: 0.16, angle: -Math.PI * 2 / 3, bounce: 1.6, kick: 3.3 }
       ]
     },
     obstacles: []
@@ -148,6 +194,11 @@ export const MODE = {
   EASY: 'Easy',
   HARD: 'Hard'
 };
+
+export function getAvailableLevels(mode) {
+  if (mode === MODE.HARD) return LEVELS;
+  return LEVELS.filter((level) => !level.hardOnly);
+}
 
 export function getLevelRuntimeConfig(level, mode) {
   const { hard, ...base } = level;
@@ -192,12 +243,14 @@ export const LAYOUT = {
 };
 
 export const AIM = {
-  minDragPx: 25,
-  pixelsForMaxPower: 240,
-  minPower: 7.8,
-  maxPower: 14.4,
+  minDragPx: 12,
+  minDragRatio: 0.05,
+  pixelsForMaxPower: 120,
+  minPower: 2.6,
+  maxPower: 16,
+  powerExponent: 1.5,
   maxDirDeg: 50,
   launchAngleDeg: 7,
-  trajectoryPoints: 18,
+  trajectoryPoints: 100,
   trajectoryStep: 0.05
 };

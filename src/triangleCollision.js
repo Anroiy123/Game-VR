@@ -31,15 +31,22 @@ function isInsideTriangle(point, vertices) {
 }
 
 export function getTriangleVertices(obstacle) {
-  const radius = obstacle.userData.radius;
+  const length = obstacle.userData.length ?? 0.52;
+  const width = obstacle.userData.width ?? 0.16;
   const angle = obstacle.userData.angle ?? obstacle.rotation.y ?? 0;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const localVertices = [
+    { x: 0, z: length * 0.5 },
+    { x: width * 0.5, z: -length * 0.5 },
+    { x: -width * 0.5, z: -length * 0.5 }
+  ];
 
-  return Array.from({ length: 3 }, (_, index) => {
-    const vertexAngle = angle + index * (Math.PI * 2 / 3);
+  return localVertices.map((vertex) => {
     return new THREE.Vector3(
-      obstacle.position.x + Math.sin(vertexAngle) * radius,
+      obstacle.position.x + vertex.x * cos + vertex.z * sin,
       obstacle.position.y,
-      obstacle.position.z + Math.cos(vertexAngle) * radius
+      obstacle.position.z - vertex.x * sin + vertex.z * cos
     );
   });
 }
@@ -81,4 +88,26 @@ export function resolveTriangleCollision(ballPosition, ballRadius, obstacle) {
     hitOffset: (nearest.t - 0.5) * 2,
     resolvedPosition: nearest.point.clone().addScaledVector(normal, ballRadius)
   };
+}
+
+export function resolveSweptTriangleCollision(start, end, ballRadius, obstacle) {
+  const travelX = end.x - start.x;
+  const travelZ = end.z - start.z;
+  const travelDistance = Math.hypot(travelX, travelZ);
+  if (travelDistance <= 0.0001) {
+    return resolveTriangleCollision(end, ballRadius, obstacle);
+  }
+
+  const sampleSpacing = Math.max(ballRadius * 0.45, 0.025);
+  const sampleCount = Math.min(64, Math.max(1, Math.ceil(travelDistance / sampleSpacing)));
+  const sample = new THREE.Vector3();
+
+  for (let index = 1; index <= sampleCount; index += 1) {
+    const t = index / sampleCount;
+    sample.lerpVectors(start, end, t);
+    const hit = resolveTriangleCollision(sample, ballRadius, obstacle);
+    if (hit) return { ...hit, sweepT: t };
+  }
+
+  return null;
 }

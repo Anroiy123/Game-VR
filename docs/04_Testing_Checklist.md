@@ -11,10 +11,11 @@
 - [ ] Hard mode timer reaches 0 -> fail state.
 - [ ] Easy Level 1-3 keeps a clear lane and fixed targets.
 - [ ] Hard Level 1 shows sparse pegs and fixed targets.
-- [ ] Hard Level 2 shows peg, bumper, gate posts, and a slow target roulette.
+- [ ] Hard Level 2 shows peg, bumper, triangle kickers, and a slow target roulette.
 - [ ] Hard Level 3 has more obstacles than Level 2 and a faster target roulette.
 - [ ] Peg collisions deflect the ball without trapping it.
 - [ ] Bumper collisions produce a visibly stronger bounce without a score/time penalty.
+- [ ] Triangle kicker collisions produce a stronger, offset-dependent bounce without randomness or penalty.
 - [ ] Correct-color hits use the moving target's world position and still score once.
 - [ ] Completed roulette targets disappear and the level completes after all required colors.
 

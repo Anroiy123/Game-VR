@@ -13,6 +13,9 @@ export class InputManager {
     this.controllers = [];
     this.drag = null;
     this.placing = null;
+    this.spaceChargeRatio = 0;
+    this.spaceChargeDir = 1; // 1 for increasing, -1 for decreasing
+    this.spaceCharging = false;
     this.targetInfoTextures = new Map();
     this.targetTooltip = {
       root: document.getElementById('targetTooltip'),
@@ -38,8 +41,26 @@ export class InputManager {
     this.renderer.domElement.addEventListener('pointerleave', () => this.onDesktopPointerLeave());
     window.addEventListener('pointerup', (event) => this.onDesktopPointerUp(event));
     window.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        if (this.drag && this.drag.directionLocked && !this.spaceCharging) {
+          this.spaceCharging = true;
+          this.spaceChargeRatio = 0;
+          this.spaceChargeDir = 1;
+        }
+        event.preventDefault(); // Ngăn chặn màn hình trượt xuống
+      }
       if (event.key.toLowerCase() === 'f') this.focusDesktopView();
       if (event.key === 'Escape') this.cancelDrag();
+    });
+    window.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        if (this.spaceCharging) {
+          this.spaceCharging = false;
+          if (this.drag && this.drag.directionLocked) {
+             this.finishAim();
+          }
+        }
+      }
     });
   }
 
@@ -183,6 +204,15 @@ export class InputManager {
     this.raycaster.setFromCamera(this.pointer, this.camera);
   }
 
+  isPointerNearPlacedBall(event, ball, tolerancePx = 40) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    ball.updateWorldMatrix(true, false);
+    const projected = ball.getWorldPosition(new THREE.Vector3()).project(this.camera);
+    const screenX = rect.left + (projected.x + 1) * 0.5 * rect.width;
+    const screenY = rect.top + (1 - projected.y) * 0.5 * rect.height;
+    return Math.hypot(event.clientX - screenX, event.clientY - screenY) <= tolerancePx;
+  }
+
   getPlacementXLimit() {
     return LAYOUT.laneWidth * 0.5 - LAYOUT.ballRadius;
   }
@@ -206,7 +236,7 @@ export class InputManager {
   }
 
   updateDesktopHover(event) {
-    if (this.renderer.xr.isPresenting || !this.game.levelRunning || this.placing || this.drag?.aiming || this.drag) {
+    if (this.renderer.xr.isPresenting || !this.game.levelRunning || this.placing || this.drag?.aiming) {
       this.game.balls.setHoveredBall(null);
       this.hideTargetTooltip();
       return;
@@ -214,6 +244,17 @@ export class InputManager {
 
     this.setRaycasterFromEvent(event);
     this.updateTargetTooltip(event);
+
+    if (this.drag) {
+      const placedHits = this.raycaster.intersectObjects([this.drag.ball], false);
+      if (placedHits.length > 0 || this.isPointerNearPlacedBall(event, this.drag.ball)) {
+        this.game.balls.setHoveredBall(this.drag.ball);
+      } else {
+        this.game.balls.setHoveredBall(null);
+      }
+      return;
+    }
+
     const readyBalls = this.game.balls.balls.filter((ball) => ball.userData.state === 'ready');
     const hit = this.raycaster.intersectObjects(readyBalls, false)[0];
     this.game.balls.setHoveredBall(hit?.object || null);
@@ -333,6 +374,7 @@ export class InputManager {
   resetAimPreview() {
     this._lastAim = null;
     if (this.game.aimLine) this.game.aimLine.visible = false;
+    if (this.game.aimArrow) this.game.aimArrow.visible = false;
     this.game.hud.hideAimPower();
   }
 
@@ -341,17 +383,43 @@ export class InputManager {
 
     this.setRaycasterFromEvent(event);
 
-    // Phase B start: a ball is already placed on the lane. This pointerdown
-    // starts only when the user grabs that already placed ball again.
+    // Phase B has two deliberate actions: the first click selects/holds the
+    // placed ball; a later press starts the drag used to aim and launch it.
     if (this.drag && this.drag.ball.userData.state === 'placed') {
+      this.drag.ball.updateWorldMatrix(true, false);
       const placedHits = this.raycaster.intersectObjects([this.drag.ball], false);
-      if (placedHits.length === 0) return;
+      if (
+        placedHits.length === 0 &&
+        !this.isPointerNearPlacedBall(event, this.drag.ball)
+      ) return;
+      this.game.balls.setSelectedBall(this.drag.ball);
+
+      if (!this.drag.aimArmed) {
+        const ball = this.drag.ball;
+        this.placing = {
+          ball,
+          startX: event.clientX,
+          startY: event.clientY,
+          repositioning: true
+        };
+        this.drag = null;
+        this.resetAimPreview();
+        this.orbit.enabled = false;
+        this.game.audio.pick();
+        this.game.hud.updateHud('Đang cầm bóng. Kéo đến vị trí mới rồi thả để đặt lại.',
+          this.game.currentLevelIndex, this.game.mode, this.game.score.score,
+          this.game.score.correctHits, this.game.remainingTime);
+        return;
+      }
+
       this.drag.startX = event.clientX;
       this.drag.startY = event.clientY;
       this.drag.aiming = true;
+      this.drag.directionLocked = false;
       this.resetAimPreview();
       this.orbit.enabled = false;
       this.game.aimLine.visible = true;
+      if (this.game.aimArrow) this.game.aimArrow.visible = true;
       this.game.hud.setAimPower(0);
       return;
     }
@@ -404,11 +472,18 @@ export class InputManager {
 
     if (this.drag && this.drag.aiming) {
       this.game.balls.setHoveredBall(null);
-      const dx = this.drag.startX - event.clientX;
-      const dy = event.clientY - this.drag.startY;
-      const aim = computeAim(dx, dy);
-      this._lastAim = aim;
-      this.renderAimTrajectory(aim);
+      if (!this.drag.directionLocked) {
+        this.drag.dx = this.drag.startX - event.clientX;
+      }
+      // Render the trajectory at MAX power so it stays fixed and shows the full path
+      const previewAim = computeAim(this.drag.dx || 0, 1);
+      this.renderAimTrajectory(previewAim);
+      
+      // Update actual aim for shooting using current spaceChargeRatio
+      this._lastAim = computeAim(this.drag.dx || 0, this.spaceChargeRatio);
+      
+      // Reset HUD power to 0 if not charging
+      this.game.hud.setAimPower(this.spaceChargeRatio, powerColor(0));
       return;
     }
 
@@ -417,7 +492,7 @@ export class InputManager {
 
   renderAimTrajectory(aim) {
     const line = this.game.aimLine;
-    const pts = predictParabola(aim.directionRad, aim.power, this.drag.placedPos);
+    const pts = predictParabola(aim.directionRad, aim.power, this.drag.placedPos, this.game.obstacleObjects, this.game.mode);
     const arr = line.geometry.attributes.position.array;
     for (let i = 0; i < pts.length; i += 1) {
       arr[i * 3] = pts[i].x;
@@ -425,11 +500,39 @@ export class InputManager {
       arr[i * 3 + 2] = pts[i].z;
     }
     line.geometry.attributes.position.needsUpdate = true;
+    line.computeLineDistances();
+    
     const ratio = (aim.power - AIM.minPower) / (AIM.maxPower - AIM.minPower);
     const color = powerColor(ratio);
     line.material.color.setHex(color);
     line.material.opacity = aim.valid ? 0.9 : 0.35;
-    this.game.hud.setAimPower(aim.dragLen / AIM.pixelsForMaxPower, color);
+    
+    line.material.dashSize = 0.2 + ratio * 0.4;
+    line.material.gapSize = 0.4 - ratio * 0.3;
+    
+    this.game.hud.setAimPower(aim.powerRatio, color);
+
+    if (this.game.aimArrow) {
+      this.game.aimArrow.visible = aim.valid;
+      if (aim.valid && pts.length > 1) {
+         let lastIdx = pts.length - 1;
+         while(lastIdx > 0 && pts[lastIdx].x === pts[lastIdx-1].x && pts[lastIdx].z === pts[lastIdx-1].z) {
+           lastIdx--;
+         }
+         const pEnd = pts[lastIdx];
+         const pPrev = pts[Math.max(0, lastIdx - 1)];
+         
+         this.game.aimArrow.position.set(pEnd.x, pEnd.y, pEnd.z);
+         this.game.aimArrow.material.color.setHex(color);
+         this.game.aimArrow.material.opacity = 0.9;
+         
+         if (pEnd.x !== pPrev.x || pEnd.z !== pPrev.z || pEnd.y !== pPrev.y) {
+           const dir = new THREE.Vector3(pEnd.x - pPrev.x, pEnd.y - pPrev.y, pEnd.z - pPrev.z).normalize();
+           const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+           this.game.aimArrow.quaternion.copy(quaternion);
+         }
+      }
+    }
   }
 
   onDesktopPointerLeave() {
@@ -446,7 +549,10 @@ export class InputManager {
     }
 
     if (this.drag && this.drag.aiming) {
-      this.finishAim();
+      this.drag.directionLocked = true;
+      this.game.hud.updateHud('Đã khóa hướng. Nhấn giữ phím Space để căn lực và thả ra để bắn.',
+        this.game.currentLevelIndex, this.game.mode, this.game.score.score,
+        this.game.score.correctHits, this.game.remainingTime);
     }
   }
 
@@ -503,12 +609,17 @@ export class InputManager {
       placedPos: ball.position.clone(),
       startX: 0,
       startY: 0,
+      aimArmed: Boolean(placing.repositioning),
       aiming: false
     };
     this.placing = null;
+    this.game.balls.setSelectedBall(null);
     this.orbit.enabled = true;
     this.resetAimPreview();
-    this.game.hud.updateHud('Đã đặt bóng. Nhấn giữ lại từ quả bóng rồi kéo ngược để ngắm và bắn.',
+    const placedMessage = placing.repositioning
+      ? 'Đã đặt lại bóng. Nhấn giữ và kéo để căn lực bắn.'
+      : 'Đã đặt bóng. Click vào bóng để cầm và đổi vị trí trước khi bắn.';
+    this.game.hud.updateHud(placedMessage,
       this.game.currentLevelIndex, this.game.mode, this.game.score.score,
       this.game.score.correctHits, this.game.remainingTime);
   }
@@ -518,14 +629,15 @@ export class InputManager {
     const aim = this._lastAim;
 
     if (!aim || !aim.valid) {
-      drag.ball.userData.state = 'ready';
+      drag.ball.userData.state = 'placed';
       drag.ball.userData.velocity.set(0, 0, 0);
       drag.ball.position.copy(drag.placedPos);
       this.game.balls.setSelectedBall(null);
-      this.drag = null;
+      drag.aimArmed = false;
+      drag.aiming = false;
       this.orbit.enabled = true;
       this.resetAimPreview();
-      this.game.hud.updateHud('Lực quá thấp. Chọn lại bóng để cầm lên và đặt vị trí khác.',
+      this.game.hud.updateHud('Lực dưới 5%. Bóng vẫn ở vị trí đặt; kéo lại để căn lực.',
         this.game.currentLevelIndex, this.game.mode, this.game.score.score,
         this.game.score.correctHits, this.game.remainingTime);
       return;
@@ -584,10 +696,29 @@ export class InputManager {
     });
   }
 
-  update() {
+  update(dt = 0.016) {
     if (this.orbit && !this.renderer.xr.isPresenting) {
       this.orbit.update();
     }
+    
+    if (this.spaceCharging && this.drag && this.drag.directionLocked) {
+      const chargeSpeed = 1.0; // Mất 1 giây để đầy lực
+      this.spaceChargeRatio += this.spaceChargeDir * chargeSpeed * dt;
+      if (this.spaceChargeRatio >= 1) {
+        this.spaceChargeRatio = 1;
+        this.spaceChargeDir = -1;
+      } else if (this.spaceChargeRatio <= 0) {
+        this.spaceChargeRatio = 0;
+        this.spaceChargeDir = 1;
+      }
+      
+      const aim = computeAim(this.drag.dx || 0, this.spaceChargeRatio);
+      this._lastAim = aim;
+      
+      const ratio = (aim.power - AIM.minPower) / (AIM.maxPower - AIM.minPower);
+      this.game.hud.setAimPower(this.spaceChargeRatio, powerColor(ratio));
+    }
+    
     this.updateControllers();
     this.game.balls.updateHoverRing();
   }

@@ -139,7 +139,7 @@ describe('BallManager visuals', () => {
     manager.dispose();
   });
 
-  it('shows a hover ring for ready balls and hides it for the selected ball', () => {
+  it('keeps the ring visible around a selected ball while it is being held', () => {
     const scene = new THREE.Scene();
     const manager = new BallManager(scene, {});
     const ball = manager.createReturnBall({ id: 'blue', label: 'Blue', hex: 0x1548ff, tier: 'Primary' }, 0, {
@@ -152,6 +152,13 @@ describe('BallManager visuals', () => {
     expect(manager.hoverRing.position.x).toBeCloseTo(ball.position.x, 5);
 
     manager.setSelectedBall(ball);
+    expect(manager.hoverRing.visible).toBe(true);
+
+    ball.position.x += 1;
+    manager.updateHoverRing();
+    expect(manager.hoverRing.position.x).toBeCloseTo(ball.position.x, 5);
+
+    manager.setSelectedBall(null);
     expect(manager.hoverRing.visible).toBe(false);
     manager.dispose();
   });
@@ -298,6 +305,28 @@ describe('handleObstacleCollisions', () => {
     manager.dispose();
   });
 
+  it('gives red bumpers a strong rebound and lift', () => {
+    const { manager, ball, obstacle } = makeFixture(1.45);
+    obstacle.userData.obstacleType = 'bumper';
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(ball.userData.velocity.x).toBeCloseTo(14.5, 5);
+    expect(ball.userData.velocity.y).toBeCloseTo(1.15, 5);
+    manager.dispose();
+  });
+
+  it('caps red bumper rebound speed at 18', () => {
+    const { manager, ball, obstacle } = makeFixture(1.48);
+    obstacle.userData.obstacleType = 'bumper';
+    ball.userData.velocity.x = -30;
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeCloseTo(18, 5);
+    manager.dispose();
+  });
+
   it('falls back to the default bounce when absent', () => {
     const { manager, ball } = makeFixture();
 
@@ -309,12 +338,14 @@ describe('handleObstacleCollisions', () => {
 });
 
 describe('triangle kicker collisions', () => {
-  function makeHarness(kick = 2.4, bounce = 1.3) {
+  function makeHarness(kick = 3.3, bounce = 1.6) {
     const obstacle = createObstacleMesh({
       type: 'kicker',
       x: 0,
       z: 0,
       radius: 0.5,
+      length: 1,
+      width: 0.3,
       angle: 0,
       bounce,
       kick
@@ -335,15 +366,17 @@ describe('triangle kicker collisions', () => {
   }
 
   it('applies a stronger reflected velocity and kicker lift', () => {
-    const { manager, game } = makeHarness();
+    const { manager, game, obstacle } = makeHarness();
     const ball = makeBall(0.08);
 
     manager.handleObstacleCollisions(ball);
 
     expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeGreaterThan(10);
-    expect(ball.userData.velocity.y).toBeCloseTo(0.75, 5);
+    expect(ball.userData.velocity.y).toBeCloseTo(1.15, 5);
     expect(ball.userData.cooldown).toBeCloseTo(0.1, 5);
     expect(game.audio.bumper).toHaveBeenCalledOnce();
+    expect(Math.abs(obstacle.userData.kickerAnimation.angularVelocity)).toBeGreaterThan(0);
+    expect(obstacle.userData.kickerAnimation.flash).toBe(1);
     manager.dispose();
   });
 
@@ -361,13 +394,57 @@ describe('triangle kicker collisions', () => {
     right.manager.dispose();
   });
 
-  it('caps horizontal speed at 18', () => {
+  it('caps horizontal speed at 20', () => {
     const { manager } = makeHarness(8, 2);
     const ball = makeBall(0.1, -20);
 
     manager.handleObstacleCollisions(ball);
 
-    expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeLessThanOrEqual(18.00001);
+    expect(Math.hypot(ball.userData.velocity.x, ball.userData.velocity.z)).toBeLessThanOrEqual(20.00001);
+    manager.dispose();
+  });
+
+  it('bounces a fast ball that crosses the kicker between physics frames', () => {
+    const { manager, game } = makeHarness();
+    const ball = makeBall(0.08, -14);
+    ball.userData.previousPosition = new THREE.Vector3(0.08, LAYOUT.ballRadius, 0.9);
+    ball.position.z = -0.9;
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(ball.userData.velocity.z).toBeGreaterThan(0);
+    expect(game.audio.bumper).toHaveBeenCalledOnce();
+    manager.dispose();
+  });
+});
+
+describe('boomerang collisions', () => {
+  it('reflects a ball from the actual boomerang branch', () => {
+    const obstacle = createObstacleMesh({
+      type: 'boomerang',
+      x: 0,
+      z: 0,
+      mirror: 1,
+      angle: 0,
+      bounce: 0.9
+    });
+    const game = {
+      obstacleObjects: [obstacle],
+      audio: { bumper: vi.fn() },
+      particles: { spawnSpark: vi.fn() }
+    };
+    const manager = new BallManager(new THREE.Scene(), game);
+    const ball = new THREE.Object3D();
+    ball.position.set(0.08, LAYOUT.ballRadius, 0.13);
+    ball.userData = {
+      cooldown: 0,
+      velocity: new THREE.Vector3(0, 0, -8)
+    };
+
+    manager.handleObstacleCollisions(ball);
+
+    expect(ball.userData.velocity.z).toBeGreaterThan(-8);
+    expect(game.audio.bumper).toHaveBeenCalledOnce();
     manager.dispose();
   });
 });

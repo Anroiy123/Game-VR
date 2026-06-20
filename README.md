@@ -26,7 +26,7 @@ Người chơi nhặt bóng màu từ giá bóng, ném xuống lane bowling và 
 - Shelf bóng nguồn được xếp gọn theo hàng/lưới để dễ chọn bóng.
 - Easy và Hard Level 1 dùng bia cố định; target nhiều hàng có cơ chế rơi theo cột.
 - Hard Level 2-3 đặt bia trên ellipse quay liên tục để người chơi phải căn timing.
-- Hard có peg, bumper nảy mạnh và cặp trụ gate; mật độ tăng theo level.
+- Hard có peg, bumper nảy mạnh và kicker tam giác; mật độ tăng theo level.
 - Mô phỏng vật lý nhẹ: bóng lăn, nảy, va bumper, trúng/trượt bia.
 - Hệ thống phối màu qua hộp mix:
   - Primary + Primary -> Secondary.
@@ -137,9 +137,9 @@ Thư mục output sau build là `dist/`.
 
 - Mỗi level có thời gian giới hạn; ném trúng sai màu bị trừ 2 giây.
 - Level 1 thêm các peg pachinko thưa, bia vẫn cố định.
-- Level 2 thêm bumper và gate, bia màu quay chậm trên ellipse.
-- Level 3 có layout obstacle dày và đa dạng hơn, bia quay nhanh hơn.
-- Chạm obstacle không bị phạt; peg và bumper chỉ đổi hướng, tốc độ bóng theo hệ số nảy riêng.
+- Level 2 thêm bumper và kicker tam giác, bia màu quay chậm trên vòng tròn.
+- Level 3 có nhiều kicker mạnh hơn, obstacle dày hơn và bia quay nhanh hơn.
+- Kicker tam giác bật bóng rất mạnh và làm lệch hướng theo cạnh/điểm va chạm; không dùng random và không trừ điểm hoặc thời gian.
 - Hết giờ sẽ dừng level hiện tại và phát âm thanh thua.
 
 ## Điều Khiển
@@ -281,9 +281,9 @@ Trước khi nộp hoặc demo, nên kiểm tra:
 - Start được Hard mode và timer giảm theo thời gian.
 - Easy cả 3 level không có obstacle Hard và vẫn dùng bia cố định.
 - Hard Level 1 có peg nhưng bia không xoay.
-- Hard Level 2 có peg, bumper, gate và bia xoay chậm.
+- Hard Level 2 có peg, bumper, kicker tam giác và bia xoay chậm.
 - Hard Level 3 có nhiều obstacle hơn Level 2 và bia xoay nhanh hơn.
-- Bóng bật mạnh hơn ở bumper nhưng không rung hoặc kẹt trong collider.
+- Bóng bật cực mạnh và lệch hướng khi chạm kicker nhưng không rung hoặc kẹt trong collider.
 - Level 1 ghi điểm đúng với Red, Yellow, Blue.
 - Level 2 đặt 2 bóng Primary vào hộp mix và tạo được Secondary.
 - Level 3 dùng hộp mix tạo được Secondary rồi dùng Secondary + Primary tạo được Tertiary.

@@ -115,6 +115,7 @@ export class TargetManager {
   buildTargets(cfg) {
     this.currentConfig = cfg;
     const colors = this.getLevelTargetColors(cfg);
+    const isSlide = cfg.targetLayout === 'slideVertical' || cfg.targetLayout === 'slideHorizontal';
     const parent = cfg.targetLayout === 'roulette' ? new THREE.Group() : this.scene;
 
     if (cfg.targetLayout === 'roulette') {
@@ -132,6 +133,22 @@ export class TargetManager {
         const angle = (index / colors.length) * Math.PI * 2;
         target.position.set(Math.cos(angle) * radiusX, Math.sin(angle) * radiusY, 0);
         target.userData.localOffset = target.position.clone();
+        parent.add(target);
+      } else if (isSlide) {
+        const slot = this.getFixedTargetSlot(index, colors.length);
+        const laneHalfWidth = LAYOUT.laneWidth * 0.5;
+        target.position.set(slot.position.x, slot.position.y, LAYOUT.targetZ);
+        target.userData.baseX = slot.position.x;
+        target.userData.baseY = slot.position.y;
+        target.userData.slideAxis = cfg.targetLayout === 'slideVertical' ? 'y' : 'x';
+        target.userData.slidePhase = (index / colors.length) * Math.PI * 2;
+        target.userData.slideSpeed = cfg.slideSpeed ?? 1.2;
+        target.userData.slideRange = target.userData.slideAxis === 'x'
+          ? (laneHalfWidth - cfg.targetRadius)
+          : (cfg.slideRange ?? 0.4);
+        target.userData.slideGap = target.userData.slideAxis === 'x'
+          ? cfg.targetRadius * 2 + 0.02
+          : 0;
         parent.add(target);
       } else {
         const slot = this.getFixedTargetSlot(index, colors.length);
@@ -248,7 +265,7 @@ export class TargetManager {
     const label = target.userData.label;
     this.game.balls.resetBall(ball, 0.85);
     this.game.hud.updateHud(
-      `Sai màu: bóng ${ball.userData.label} trúng ${label}. ${this.game.mode === 'Hard' ? '-2 giây.' : 'Thử lại.'}`,
+      `Sai màu: bóng ${ball.userData.label} trúng ${label}. Thử lại.`,
       this.game.currentLevelIndex, this.game.mode, this.game.score.score,
       this.game.score.correctHits, this.game.remainingTime
     );
@@ -274,8 +291,25 @@ export class TargetManager {
       this.rouletteGroup.rotation.z += speed * dt;
     }
 
+    const t = performance.now() * 0.001;
+    const horizontalTargets = [];
+
     this.targets.forEach((target) => {
       if (target.userData.completed) return;
+
+      // Animation slide dọc (trục Y)
+      if (target.userData.slideAxis === 'y' && this.game.levelRunning) {
+        const offset = ((Math.sin(t * target.userData.slideSpeed + target.userData.slidePhase) + 1) * 0.5)
+          * target.userData.slideRange;
+        target.position.y = target.userData.baseY + offset;
+      }
+
+      // Animation slide ngang (trục X)
+      if (target.userData.slideAxis === 'x' && this.game.levelRunning) {
+        horizontalTargets.push(target);
+      }
+
+      // Rơi theo cột (fixed layout)
       if (Number.isFinite(target.userData.fallTargetY)) {
         target.position.y = THREE.MathUtils.lerp(
           target.position.y,
@@ -286,6 +320,44 @@ export class TargetManager {
       const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.025;
       target.scale.setScalar(pulse);
     });
+
+    if (horizontalTargets.length > 0 && this.game.levelRunning) {
+      const laneHalfWidth = LAYOUT.laneWidth * 0.5;
+      const radius = this.currentConfig?.targetRadius ?? 0;
+      const laneMinX = -laneHalfWidth + radius;
+      const laneMaxX = laneHalfWidth - radius;
+      const sortedTargets = horizontalTargets
+        .map((target) => ({
+          target,
+          desiredX: Math.sin(t * target.userData.slideSpeed + target.userData.slidePhase) * target.userData.slideRange
+        }))
+        .sort((a, b) => a.desiredX - b.desiredX);
+
+      sortedTargets[0].resolvedX = Math.max(sortedTargets[0].desiredX, laneMinX);
+      for (let index = 1; index < sortedTargets.length; index += 1) {
+        const gap = sortedTargets[index].target.userData.slideGap ?? radius * 2;
+        sortedTargets[index].resolvedX = Math.max(
+          sortedTargets[index].desiredX,
+          sortedTargets[index - 1].resolvedX + gap
+        );
+      }
+
+      sortedTargets[sortedTargets.length - 1].resolvedX = Math.min(
+        sortedTargets[sortedTargets.length - 1].resolvedX,
+        laneMaxX
+      );
+      for (let index = sortedTargets.length - 2; index >= 0; index -= 1) {
+        const gap = sortedTargets[index].target.userData.slideGap ?? radius * 2;
+        sortedTargets[index].resolvedX = Math.min(
+          sortedTargets[index].resolvedX,
+          sortedTargets[index + 1].resolvedX - gap
+        );
+      }
+
+      sortedTargets.forEach(({ target, resolvedX }) => {
+        target.position.x = THREE.MathUtils.clamp(resolvedX, laneMinX, laneMaxX);
+      });
+    }
   }
 
   clear() {

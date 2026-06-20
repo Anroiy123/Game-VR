@@ -145,17 +145,18 @@ describe('distancePointToBallPath', () => {
 });
 
 describe('roulette runtime layout', () => {
-  function buildManager(levelIndex) {
+  function buildManager(levelId) {
     const scene = new THREE.Scene();
     const game = { levelRunning: true };
     const manager = new TargetManager(scene, game);
-    const cfg = getLevelRuntimeConfig(LEVELS[levelIndex], MODE.HARD);
+    const level = LEVELS.find((l) => l.id === levelId);
+    const cfg = getLevelRuntimeConfig(level, MODE.HARD);
     manager.buildTargets(cfg);
     return { manager, cfg };
   }
 
-  it('Hard Level 2 creates rouletteGroup and parents all targets under it', () => {
-    const { manager, cfg } = buildManager(1);
+  it('Hard Level 4 creates rouletteGroup and parents all targets under it', () => {
+    const { manager, cfg } = buildManager(4);
 
     try {
       expect(manager.rouletteGroup).not.toBeNull();
@@ -168,8 +169,8 @@ describe('roulette runtime layout', () => {
     }
   });
 
-  it('Hard Level 3 fits 18 targets around the configured circle with no adjacent overlaps', () => {
-    const { manager, cfg } = buildManager(2);
+  it('Hard Level 5 fits 18 targets around the configured circle with no adjacent overlaps', () => {
+    const { manager, cfg } = buildManager(5);
 
     try {
       expect(manager.targets).toHaveLength(18);
@@ -190,8 +191,8 @@ describe('roulette runtime layout', () => {
   });
 
   it('keeps roulette targets on a circular orbit above the lane at every rotation angle', () => {
-    [1, 2].forEach((levelIndex) => {
-      const { manager, cfg } = buildManager(levelIndex);
+    [4, 5].forEach((levelId) => {
+      const { manager, cfg } = buildManager(levelId);
 
       try {
         const orbitRadii = manager.targets.map((target) => Math.hypot(target.position.x, target.position.y));
@@ -216,7 +217,7 @@ describe('roulette runtime layout', () => {
   });
 
   it('animateTargets rotates rouletteGroup by runtime rouletteSpeed', () => {
-    const { manager, cfg } = buildManager(1);
+    const { manager, cfg } = buildManager(4);
 
     try {
       manager.animateTargets(0.5);
@@ -226,8 +227,8 @@ describe('roulette runtime layout', () => {
     }
   });
 
-  it('first Level 2 target world position changes after roulette rotation', () => {
-    const { manager } = buildManager(1);
+  it('first Level 4 target world position changes after roulette rotation', () => {
+    const { manager } = buildManager(4);
 
     try {
       const before = new THREE.Vector3();
@@ -247,8 +248,8 @@ describe('roulette runtime layout', () => {
     }
   });
 
-  it('detects a correct collision against a rotated Level 2 target using world position', () => {
-    const { manager } = buildManager(1);
+  it('detects a correct collision against a rotated Level 4 target using world position', () => {
+    const { manager } = buildManager(4);
 
     try {
       manager.animateTargets(0.5);
@@ -278,6 +279,118 @@ describe('roulette runtime layout', () => {
       expect(manager.onCorrectHit.mock.calls[0][1]).toBe(target);
       expect(manager.onCorrectHit.mock.calls[0][2].distanceTo(center)).toBeLessThanOrEqual(0.001);
     } finally {
+      manager.dispose();
+    }
+  });
+
+  it('slide vertical layout stores baseY and slideAxis y on each target', () => {
+    const scene = new THREE.Scene();
+    const game = { levelRunning: true };
+    const manager = new TargetManager(scene, game);
+    const level2 = LEVELS.find((l) => l.id === 2);
+    const cfg = getLevelRuntimeConfig(level2, MODE.HARD);
+    manager.buildTargets(cfg);
+
+    try {
+      expect(manager.rouletteGroup).toBeNull();
+      manager.targets.forEach((target) => {
+        expect(target.userData.slideAxis).toBe('y');
+        expect(typeof target.userData.baseY).toBe('number');
+        expect(typeof target.userData.slideSpeed).toBe('number');
+        expect(typeof target.userData.slideRange).toBe('number');
+        expect(typeof target.userData.slidePhase).toBe('number');
+      });
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('slide vertical targets never go below baseY', () => {
+    const scene = new THREE.Scene();
+    const game = { levelRunning: true };
+    const manager = new TargetManager(scene, game);
+    const level2 = LEVELS.find((l) => l.id === 2);
+    const cfg = getLevelRuntimeConfig(level2, MODE.HARD);
+    manager.buildTargets(cfg);
+
+    try {
+      for (let t = 0; t < 10; t += 0.05) {
+        vi.spyOn(performance, 'now').mockReturnValue(t * 1000);
+        manager.animateTargets(0.05);
+
+        manager.targets.forEach((target) => {
+          expect(target.position.y).toBeGreaterThanOrEqual(target.userData.baseY);
+          expect(target.position.y).toBeLessThanOrEqual(target.userData.baseY + target.userData.slideRange);
+        });
+      }
+    } finally {
+      vi.restoreAllMocks();
+      manager.dispose();
+    }
+  });
+
+  it('slide horizontal layout stores baseX and slideAxis x on each target', () => {
+    const scene = new THREE.Scene();
+    const game = { levelRunning: true };
+    const manager = new TargetManager(scene, game);
+    const level3 = LEVELS.find((l) => l.id === 3);
+    const cfg = getLevelRuntimeConfig(level3, MODE.HARD);
+    manager.buildTargets(cfg);
+
+    try {
+      expect(manager.rouletteGroup).toBeNull();
+      manager.targets.forEach((target) => {
+        expect(target.userData.slideAxis).toBe('x');
+        expect(typeof target.userData.baseX).toBe('number');
+        expect(typeof target.userData.slideSpeed).toBe('number');
+        expect(typeof target.userData.slideRange).toBe('number');
+      });
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('slide horizontal targets keep distinct motion phases and stay separated for a full cycle', () => {
+    const scene = new THREE.Scene();
+    const game = { levelRunning: true };
+    const manager = new TargetManager(scene, game);
+    const level3 = LEVELS.find((l) => l.id === 3);
+    const cfg = getLevelRuntimeConfig(level3, MODE.HARD);
+    manager.buildTargets(cfg);
+    const nowSpy = vi.spyOn(performance, 'now');
+
+    try {
+      expect(new Set(manager.targets.map((target) => target.userData.slidePhase)).size).toBeGreaterThan(1);
+      const minimumDistance = cfg.targetRadius * 2;
+      const laneHalfWidth = LAYOUT.laneWidth * 0.5;
+      const laneMinX = -laneHalfWidth + cfg.targetRadius;
+      const laneMaxX = laneHalfWidth - cfg.targetRadius;
+      const cycleSeconds = (Math.PI * 2) / cfg.slideSpeed;
+      const observedRanges = manager.targets.map(() => ({ min: Infinity, max: -Infinity }));
+
+      for (let step = 0; step <= 360; step += 1) {
+        nowSpy.mockReturnValue((step / 360) * cycleSeconds * 6 * 1000);
+        manager.animateTargets(1 / 60);
+
+        const orderedTargets = [...manager.targets].sort((a, b) => a.position.x - b.position.x);
+        for (let index = 1; index < orderedTargets.length; index += 1) {
+          const distance = orderedTargets[index].position.x - orderedTargets[index - 1].position.x;
+          expect(distance).toBeGreaterThanOrEqual(minimumDistance - 0.001);
+        }
+
+        manager.targets.forEach((target, index) => {
+          observedRanges[index].min = Math.min(observedRanges[index].min, target.position.x);
+          observedRanges[index].max = Math.max(observedRanges[index].max, target.position.x);
+          expect(Math.abs(target.position.x) + cfg.targetRadius).toBeLessThanOrEqual(laneHalfWidth + 0.001);
+        });
+      }
+
+      observedRanges.forEach((range) => {
+        expect(range.min).toBeLessThanOrEqual(laneMinX + 0.12);
+        expect(range.max).toBeGreaterThanOrEqual(laneMaxX - 0.12);
+      });
+    } finally {
+      nowSpy.mockRestore();
       manager.dispose();
     }
   });

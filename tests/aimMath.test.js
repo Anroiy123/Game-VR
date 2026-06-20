@@ -8,6 +8,14 @@ describe('computeAim', () => {
     expect(r.valid).toBe(false);
   });
 
+  it('uses a 5 percent dead zone', () => {
+    const below = computeAim(0, AIM.pixelsForMaxPower * 0.049);
+    const threshold = computeAim(0, AIM.pixelsForMaxPower * 0.05);
+
+    expect(below.valid).toBe(false);
+    expect(threshold.valid).toBe(true);
+  });
+
   it('produces straight shot (direction 0) when dx is 0', () => {
     const r = computeAim(0, 120);
     expect(r.valid).toBe(true);
@@ -32,10 +40,18 @@ describe('computeAim', () => {
     expect(r.power).toBeCloseTo(AIM.maxPower, 5);
   });
 
-  it('uses minPower near the minimum drag threshold', () => {
-    const r = computeAim(0, AIM.minDragPx);
+  it('uses minPower at the active threshold', () => {
+    const r = computeAim(0, AIM.pixelsForMaxPower * 0.05);
     expect(r.power).toBeGreaterThanOrEqual(AIM.minPower);
-    expect(r.power).toBeLessThan(AIM.maxPower);
+    expect(r.power).toBeCloseTo(AIM.minPower, 5);
+  });
+
+  it('creates a much wider difference between 11 percent and max power', () => {
+    const low = computeAim(0, AIM.pixelsForMaxPower * 0.11);
+    const max = computeAim(0, AIM.pixelsForMaxPower);
+
+    expect(low.valid).toBe(true);
+    expect(max.power / low.power).toBeGreaterThan(4);
   });
 });
 
